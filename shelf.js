@@ -158,6 +158,37 @@
     const design = (x.key + formats.indexOf(x.kind)) % 3;
     return `<span class="wl-art wl-custom tone-${design}" aria-hidden="true">${icon('sparkle')}<b>${esc(x.title)}</b>${icon(x.kind)}</span>`;
   }
+  const profileKey='yutopia.profiles.v1';
+  let profiles=['Yukti'], active=0;
+  try {
+    const saved=JSON.parse(localStorage.getItem(profileKey));
+    if(saved?.names?.[0]==='Yukti' && Array.isArray(saved.names) && saved.names.every(n=>typeof n==='string'&&n.length<=20)){
+      profiles=saved.names;
+      if(Number.isInteger(saved.active)&&profiles[saved.active]) active=saved.active;
+    }
+  } catch {}
+  function avatar(i) {
+    const color=['#ffc4cd','#c0ded3','#d7caff','#ffda9e'][i%4];
+    return `<svg viewBox="0 0 48 48" class="wl-avatar" aria-hidden="true">
+      <circle cx="24" cy="24" r="24" fill="${color}"/>
+      <g fill="#fff9ef" stroke="#663842" stroke-width="1.55" stroke-linejoin="round">
+        <path d="M13 21C4 1 17 0 21 17Q24 16 27 17C30 0 44 1 35 21C48 35 32 42 24 41C14 42 0 34 13 21Z"/>
+        <path d="M21 32q3 4 6 0" fill="none" stroke-linecap="round"/>
+      </g>
+      <g fill="#63323e"><circle cx="17" cy="28" r="1.7"/><circle cx="31" cy="28" r="1.7"/></g>
+      <g fill="#ff9caa"><ellipse cx="14" cy="32" rx="3" ry="1.8"/><ellipse cx="34" cy="32" rx="3" ry="1.8"/></g>
+      <path d="M34 16C23 7 26 23 34 19C44 25 45 10 34 16" fill="#dc4461" stroke="#8d2941"/><circle cx="34" cy="17.5" r="2.3" fill="#fff0c8"/>
+    </svg>`;
+  }
+  function profilePanel(s) {
+    return `<div class="wl-form wl-people">
+      <h2 id="wl-dialog-${s.i}">Who’s here?</h2>
+      <div class="wl-line">${profiles.map((name,i)=>`<button class="wl-person" data-do="switch-profile" data-id="${i}" aria-pressed="${i===active}">${avatar(i)}<span>${esc(name)}</span></button>`).join('')}</div>
+      <label>New profile<input name="profile" maxlength="20" placeholder="Enter a name" autocomplete="off"></label>
+      <button class="wl-btn wl-main" data-do="create-profile">${icon('plus')}Add profile</button>
+      <p class="wl-local">Profiles stay on this device. Everyone shares the same shelf.</p>
+    </div>`;
+  }
   function header(s) {
     const mark = s.i===1 ? icon('sparkle') : letter;
     const selector = standalone ? `<label class="wl-picker wl-design">${icon('palette')}
@@ -170,7 +201,9 @@
       </div>
       <nav class="wl-nav" aria-label="Collection">${(standalone?[0,3,1,2]:[0,1,2]).map(i =>
         `<button data-do="section" data-id="${i}" aria-pressed="${i===s.section}">${navLabels(s)[i]}</button>`).join('')}</nav>
-      <div class="wl-actions">${selector}<button data-do="add" class="wl-btn wl-main">${icon(fileReady?'upload':'plus')}Add a pick</button></div>
+      <div class="wl-actions">${selector}<button data-do="add" aria-label="Add a pick" class="wl-btn wl-main">${icon(fileReady?'upload':'plus')}<span>Add a pick</span></button>
+      <div class="wl-identity"><button data-do="profiles" aria-label="Switch profile, ${esc(profiles[active])}">${avatar(active)}<span>${esc(profiles[active])}</span></button>
+      <button data-do="new-profile" aria-label="Add profile" title="Add profile">${icon('plus')}</button></div></div>
     </header>`;
   }
   function hero(s, picks) {
@@ -304,7 +337,7 @@
   }
   function panel(s) {
     const x = get(s.panel.key);
-    const content = s.panel.mode==='edit' ? editor(s,x) :
+    const content = s.panel.mode==='profiles' ? profilePanel(s) : s.panel.mode==='edit' ? editor(s,x) :
       s.panel.mode==='preview' && drive.valid(x.driveId) ? preview(s,x) :
       s.panel.mode==='read' ? `<div class="wl-reader">
         <div class="wl-line"><button class="wl-text" data-do="back">${icon('back')}Back</button>
@@ -370,6 +403,29 @@
     const source = `[data-do="${action}"]${id===undefined?'':`[data-id="${id}"]`}`;
     let focus=source;
     switch(action) {
+      case 'profiles': case 'new-profile':
+        s.panel={mode:'profiles',source};
+        update(s);
+        s.el.querySelector(action==='new-profile'?'[name=profile]':'.wl-person[aria-pressed=true]').focus();
+        return;
+      case 'switch-profile': case 'create-profile': {
+        let next=Number(id);
+        const names=profiles.slice();
+        const status=s.el.querySelector('.wl-status');
+        if(action==='create-profile'){
+          const name=s.el.querySelector('[name=profile]').value.trim();
+          if(!name){status.textContent='Enter a profile name.';return;}
+          if(names.some(n=>n.toLowerCase()===name.toLowerCase())){status.textContent='That profile already exists. Select it above.';return;}
+          next=names.push(name)-1;
+        }
+        try {localStorage.setItem(profileKey,JSON.stringify({names,active:next}));}
+        catch {status.textContent='Allow browser storage to save profiles.';return;}
+        profiles=names;
+        active=next;
+        s.panel=null;
+        update(s,true,'[data-do=profiles]');
+        return;
+      }
       case 'unlink':
         s.panel.unlink=!s.panel.unlink;
         button.textContent=s.panel.unlink?'File will be unlinked · Undo':'Unlink Drive file on save';
@@ -538,6 +594,11 @@
     s.el.addEventListener('input',e=>{ if(e.target.name==='title') e.target.setCustomValidity(''); });
     s.el.addEventListener('keydown',e=>{
       if (!s.panel) return;
+      if(e.key==='Enter'&&!e.isComposing&&e.target.name==='profile'){
+        e.preventDefault();
+        s.el.querySelector('[data-do=create-profile]').click();
+        return;
+      }
       if (e.key==='Enter' && !e.isComposing && e.target.name==='title') {
         e.preventDefault();
         savePick(s);

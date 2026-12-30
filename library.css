@@ -115,3 +115,38 @@
 .wl .wl-dialog.wl-expanded {width:100%;max-height:100dvh;padding:8px}
 .wl .wl-expanded .wl-preview iframe {height:78dvh;max-height:none}
 @media(max-width:560px){.wl .wl-preview-title small{letter-spacing:.06em;font-size:8px}.wl .wl-preview .wl-line{gap:6px}}
+.wl .wl-header {grid-template-columns:auto 1fr auto}
+.wl .wl-nav {justify-self:center}
+.wl .wl-identity {display:flex;align-items:center;gap:7px;white-space:nowrap}
+.wl .wl-avatar {width:36px;height:36px;flex:none}
+.wl .wl-identity button {font-size:14px;font-weight:700;gap:6px;color:var(--wl-tone)}
+.wl .wl-identity span {max-width:7ch;overflow:hidden;text-overflow:ellipsis}
+.wl .wl-identity [data-do=new-profile] {width:29px;height:29px;background:var(--wl-soft);border:1px dashed currentColor;border-radius:50%}
+.wl .wl-identity button:hover,.wl .wl-person:hover {transform:translateY(-2px)}
+.wl .wl-people .wl-line {justify-content:center}
+.wl .wl-people h2 {text-align:center}
+.wl .wl-person {flex-direction:column;width:96px;font-weight:650;padding:10px 4px;border-radius:18px;border:1px solid transparent}
+.wl .wl-person span {max-width:100%;overflow-wrap:anywhere}
+.wl .wl-person .wl-avatar {width:62px;height:62px}
+.wl .wl-person[aria-pressed=true] {border-color:var(--wl-tone);background:var(--wl-soft);color:var(--wl-tone)}
+@container (min-width:641px) and (max-width:1140px) {
+  .wl .wl-header :is(.wl-divider,.wl-tagline) {display:none}
+  .wl .wl-header .wl-nav {gap:1.6cqw}
+}
+@container (min-width:641px) and (max-width:870px) {
+  .wl .wl-actions [data-do=add] span {display:none}
+  .wl .wl-actions [data-do=add] {padding:0;width:36px;min-height:36px}
+}
+@container (max-width:640px) {
+  .wl .wl-header .wl-nav {justify-self:stretch}
+}
+@container (max-width:530px) {
+  .wl .wl-actions [data-do=add] span {display:none}
+  .wl .wl-actions [data-do=add] {padding:0;width:34px;min-height:34px}
+  .wl .wl-identity {gap:4px}
+  .wl .wl-identity span {max-width:5ch}
+  .wl .wl-avatar {width:30px;height:30px}
+}
+@container (max-width:365px) {
+  .wl .wl-identity span,.wl .wl-logo .wl-letter {display:none}
+}
