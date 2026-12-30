@@ -12,7 +12,6 @@ api/*
 !library.css
 !reader.js
 !pdf-view.js
-!assets/pdf*.mjs
 !shelf.js
 !shelf.css
 !assets/
@@ -26,3 +25,5 @@ assets/covers/*
 !assets/*.woff2
 !assets/*-LICENSE.txt
 !assets/zip.min.js
+!assets/pdf.min.mjs
+!assets/pdf.worker.min.mjs
