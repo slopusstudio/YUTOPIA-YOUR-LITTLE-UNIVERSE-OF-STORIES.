@@ -4,6 +4,9 @@
 !build.mjs
 !library.js
 !drive.js
+!api/
+api/*
+!api/invite.js
 !library.css
 !reader.js
 !shelf.js

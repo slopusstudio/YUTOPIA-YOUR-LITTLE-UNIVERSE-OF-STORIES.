@@ -242,11 +242,9 @@
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
       ${fileReady && online?`<div class="wl-line">
-        <button type="button" data-do="drive" class="wl-btn wl-soft">${drive.connected()?'Disconnect Google Drive':'Connect Google Drive'}</button>
-        <select name="destination" aria-label="Save attachment to">
-          <option value="local">This device only</option>
-          <option value="drive" ${drive.connected()||x?.driveId?'selected':''}>Upload to Drive</option>
-        </select></div>
+        <button type="button" data-do="drive" class="wl-btn wl-soft">${drive.guest()?'Disconnect upload invite':drive.connected()?'Disconnect Google Drive':'Connect Google Drive'}</button>
+        <button type="button" data-do="invite" class="wl-text" ${drive.connected()&&!drive.guest()?'':'hidden'}>Create private upload link</button>
+        <input aria-label="Private upload link" readonly hidden name="inviteLink"></div>
         <p class="wl-local">Drive uploads go to YUTOPIA Media. Share that folder with viewers. Titles, notes and file references are public on this shelf. Covers stay local.</p>
         ${x?.driveId?'<button type="button" class="wl-text" data-do="unlink">Unlink Drive file on save</button>':''}`:
         fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
@@ -344,14 +342,28 @@
         s.panel.unlink=!s.panel.unlink;
         button.textContent=s.panel.unlink?'File will be unlinked · Undo':'Unlink Drive file on save';
         return;
+      case 'invite': {
+        const status=s.el.querySelector('.wl-status');
+        button.disabled=true;
+        drive.invite().then(link=>{
+          const field=s.el.querySelector('[name=inviteLink]');
+          field.value=link;
+          field.hidden=false;
+          field.select();
+          status.textContent='Copy this link now. Anyone with it can upload to your Drive. Revoke YUTOPIA in Google to stop access.';
+        }).catch(err=>{status.textContent=err.message;}).finally(()=>{button.disabled=false;});
+        return;
+      }
       case 'drive': {
         const status=s.el.querySelector('.wl-status');
-        const destination=s.el.querySelector('[name=destination]');
+        const field=s.el.querySelector('[name=inviteLink]');
+        field.hidden=true;
+        field.value='';
         status.textContent='';
         button.disabled=true;
         const task=button.textContent.startsWith('Disconnect')?Promise.resolve(drive.disconnect()):drive.connect();
         task.then(()=>{
-          destination.value=drive.connected()?'drive':'local';
+          s.el.querySelector('[data-do=invite]').hidden=!drive.connected();
           button.textContent=drive.connected()?'Disconnect Google Drive':'Connect Google Drive';
           status.textContent=drive.connected()?'Connected. Choose a file and save your pick.':'Disconnected.';
         }).catch(err=>{status.textContent=err.message;}).finally(()=>{button.disabled=false;});
@@ -414,9 +426,13 @@
     const picks=item?shelf.map(x=>x===item ? entry : x):[entry,...shelf];
     const slot='file:'+key;
     const blob=attachments.writes?.[slot];
-    const cloud=s.el.querySelector('[name=destination]')?.value==='drive';
+    const cloud=online && drive.connected();
+    if (online && blob && !cloud) {
+      s.el.querySelector('.wl-status').textContent='Connect the owner’s Drive or open a private upload link first.';
+      return;
+    }
     if (s.panel.unlink || blob) delete entry.driveId;
-    const upload=cloud && entry.file && (blob || !item?.driveId) ? async status=>{
+    const upload=cloud && entry.file && blob ? async status=>{
       const file=blob || await library.read(slot);
       if (!file) throw new Error('Please choose the file again.');
       if (s.panel.sent?.file!==file) {
