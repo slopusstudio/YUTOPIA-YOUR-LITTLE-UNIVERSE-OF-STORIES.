@@ -111,8 +111,9 @@ const reader = (() => {
       } else if (ext==='pdf') {
         const viewer=document.createElement('iframe');
         viewer.title=item.title;
-        viewer.src=url;
+        viewer.dataset.src=url;
         host.replaceChildren(viewer);
+        cleanup.push(mountPdf(viewer,url));
       } else if (ext==='txt') {
         const page=document.createElement('article');
         page.className='wl-pages';

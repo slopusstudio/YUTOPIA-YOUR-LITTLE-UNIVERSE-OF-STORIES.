@@ -277,6 +277,18 @@ html:has(.wl:not([hidden]) .wl-shade),html:has(.wl:not([hidden]) .wl-shade) body
 .wl .wl-reader-footer span {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .wl .wl-reader-footer {flex-wrap:nowrap;gap:10px}
 .wl .wl-reader button {min-height:38px}
+.wl-pdf {display:flex;flex-direction:column;min-height:0;flex:1;background:#e4dacf;color:#492f29;border-radius:10px;overflow:hidden}
+.wl-pdf-tools {display:flex;align-items:center;gap:3px;padding:2px 5px;background:#f6eee4;color:#713e37;font-size:13px}
+.wl-pdf-tools span {flex:1;text-align:center;font-size:12px}
+.wl .wl-pdf-tools button {min-width:36px;padding:0 5px;border-radius:12px;font-weight:650}
+.wl .wl-pdf-tools button:is(:first-child,:nth-child(3)) {font-size:22px}
+.wl .wl-pdf-tools button:hover {background:#ecdcd2}
+.wl-pdf-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;direction:ltr;overflow-anchor:none}
+.wl-pdf-scroll:empty,.wl-pdf-scroll>div:empty {height:100%}
+.wl-pdf-scroll>div:empty::before {content:"Opening your book…";display:grid;place-items:center;height:100%;font:italic 20px var(--wl-serif)}
+.wl-pdf-scroll [data-page] {position:relative;background:white;border-bottom:3px solid #e4dacf}
+.wl-pdf-scroll canvas {position:absolute;inset:0;width:100%;height:100%;display:block}
+.wl .wl-dialog:fullscreen {width:100%;height:100%;border-radius:0}
 .wl .wl-shade:has(.wl-expanded) {padding:0}
 .wl .wl-dialog.wl-expanded {height:100%;border-radius:0}
 @media (max-width:700px),(max-height:550px),(pointer:coarse) {

@@ -412,7 +412,7 @@
           <svg class="wl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg>
         </button>
       </div>
-      <div class="wl-display"><iframe title="${esc(x.title)}" src="https://drive.google.com/file/d/${x.driveId}/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
+      <div class="wl-display"><iframe title="${esc(x.title)}" ${book?'data-src':'src'}="https://drive.google.com/file/d/${x.driveId}/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
       <div class="wl-reader-footer"><span>${book?'Reading room':'Movie night'} · YUTOPIA</span>
       <a href="https://drive.google.com/file/d/${x.driveId}/view" target="_blank" rel="noopener noreferrer">Open in Drive</a>
       <button class="wl-text" data-do="retry">Reload</button></div>
@@ -467,6 +467,12 @@
     mountPanel(s);
   }
   function mountPanel(s) {
+    const frame=s.el.querySelector('.wl-reading iframe[data-src]');
+    if(frame) {
+      const item=get(s.panel.key);
+      const url='/api/pdf?id='+item.driveId;
+      s.disposeReader=mountPdf(frame,url);
+    }
     if (fileReady && s.panel && !s.el.hidden) {
       s.disposePanelCovers=library.covers(s.el.querySelector('.wl-dialog'));
       const item=get(s.panel?.key);
@@ -688,8 +694,10 @@
       }
       case 'back': s.panel.mode='view'; break;
       case 'expand': {
-        const frame=s.el.querySelector('.wl-preview iframe');
-        const fallback=()=>frame.closest('.wl-dialog').classList.toggle('wl-expanded');
+        const dialog=s.el.querySelector('.wl-dialog');
+        const frame=dialog.querySelector('.wl-pdf')?dialog:dialog.querySelector('.wl-preview iframe');
+        const fallback=()=>dialog.classList.toggle('wl-expanded');
+        if(document.fullscreenElement) {document.exitFullscreen();return;}
         if(frame.requestFullscreen) frame.requestFullscreen().catch(fallback);
         else fallback();
         return;

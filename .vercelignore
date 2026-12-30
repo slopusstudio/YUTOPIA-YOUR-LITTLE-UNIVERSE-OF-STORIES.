@@ -8,8 +8,11 @@
 !api/
 api/*
 !api/invite.js
+!api/pdf.js
 !library.css
 !reader.js
+!pdf-view.js
+!assets/pdf*.mjs
 !shelf.js
 !shelf.css
 !assets/

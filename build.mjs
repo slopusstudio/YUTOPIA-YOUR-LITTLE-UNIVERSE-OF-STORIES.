@@ -2,6 +2,7 @@ import {copyFile, mkdir, readdir} from 'node:fs/promises';
 
 // Package only site resources. Never include files someone puts beside the project.
 const files = [
+  'pdf-view.js','assets/pdf.min.mjs','assets/pdf.worker.min.mjs','assets/pdfjs-LICENSE.txt',
   'drive.js',
   'jackets.js',
   'assets/bunny.svg',
