@@ -266,10 +266,44 @@
   .wl-welcome-card {animation:wl-arrive .8s cubic-bezier(.2,.75,.24,1)}
   .wl .wl-shade {animation:wl-appear .32s ease-out}
   .wl .wl-dialog {animation:wl-arrive .42s cubic-bezier(.2,.75,.24,1)}
-  .wl button,.wl .wl-art,.wl .wl-tile {
-    transition:transform .44s cubic-bezier(.2,.75,.24,1),background-color .36s,color .36s,box-shadow .46s,filter .35s;
+  .wl button,.wl .wl-art,.wl .wl-tile,.wl .wl-picker,.wl .wl-drop,.wl a {
+    transition:transform .36s cubic-bezier(.2,.75,.24,1),background-color .26s,color .26s,box-shadow .32s,filter .25s,
+      scale .32s cubic-bezier(.18,1.65,.34,1),translate .32s cubic-bezier(.18,1.4,.34,1);
   }
+  .wl :is(button:enabled,.wl-picker,.wl-drop,a):active {scale:.93;transition-duration:85ms}
+  .wl .wl-open:active {scale:.98}
+  .wl :is(button:enabled,.wl-picker,.wl-drop,a):focus-visible {outline:2px solid var(--wl-tone);outline-offset:4px}
+  .wl :is(.wl-nav,.wl-tabs) button[aria-pressed=true]:focus {animation:wl-settle .42s ease-out}
+  .wl .wl-picker,.wl .wl-drop,.wl button {--icon-motion:wl-jiggle}
+  .wl :is(.wl-heart,[data-do=heart],.wl-pdf-tools button) {--icon-motion:wl-pulse}
+  .wl :is([data-do=surprise],[data-do=shuffle],[data-do=mix-books],.wl-design) {--icon-motion:wl-roll}
+  .wl :is([data-do=add],[data-do=save],[data-do=preview],[data-do=read],.wl-drop) {--icon-motion:wl-launch}
+  .wl :is(.wl-x,.wl-clear,[data-do=new-profile],[data-do=restore-books]) {--icon-motion:wl-turn}
+  .wl :is([data-do=page],[data-do=back],[data-do=filter]) {--icon-motion:wl-nudge}
+  .wl :is([data-do=back],[data-id="-1"]) {--nudge:-4px}
+  .wl :is(button:focus-visible,.wl-picker:focus-within,.wl-drop:focus-within) .wl-icon {animation:var(--icon-motion) .58s ease-in-out}
 }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .wl :is(button:enabled:not(.wl-open),.wl-picker,.wl-drop,a):hover:not(:active) {scale:1.045;translate:0 -1px}
+  .wl .wl-btn:enabled:hover {box-shadow:0 7px 15px color-mix(in srgb,var(--wl-accent) 24%,transparent)}
+  .wl :is(button:enabled,.wl-picker,.wl-drop):hover :is(.wl-icon,.wl-add-avatar),
+  .wl .wl-reader-menu:hover svg {animation:var(--icon-motion,wl-jiggle) .58s ease-in-out}
+  .wl .wl-open:hover .wl-art {scale:1.025}
+}
+@keyframes wl-settle {0% {scale:.96} 50% {scale:1.035} 100% {scale:1}}
+@keyframes wl-jiggle {25% {rotate:-15deg;scale:1.15} 55% {rotate:12deg} 80% {rotate:-5deg}}
+@keyframes wl-pulse {25%,70% {scale:1.26} 45% {scale:.96}}
+@keyframes wl-roll {45% {rotate:195deg;scale:1.15} 85% {rotate:374deg} 100% {rotate:360deg}}
+@keyframes wl-launch {30% {translate:0 -5px} 55% {translate:0 2px} 78% {translate:0 -2px}}
+@keyframes wl-turn {75% {rotate:200deg} 100% {rotate:180deg}}
+@keyframes wl-nudge {40% {translate:var(--nudge,4px) 0} 72% {translate:-1px 0}}
+.wl-tap-fx {
+  position:fixed;z-index:2147483647;pointer-events:none;width:0;height:0;
+  font:normal 15px/1 Georgia,serif;user-select:none;
+}
+.wl-tap-fx>span {position:absolute;inset:-18px;border:2px solid currentColor;border-radius:50%}
+.wl-tap-fx>i {position:absolute;inset:-9px;text-align:center;font-style:normal;color:#ed6480;text-shadow:0 0 3px #fff9}
+.wl-tap-fx>i:nth-child(odd) {color:#efae47}
 .wl .wl-category {margin:0 0 clamp(25px,3.6cqw,52px)}
 .wl .wl-category .wl-grid {min-height:0}
 .wl .wl-category-head,.wl .wl-category h2,.wl .wl-find-tools,.wl .wl-search {display:flex;align-items:center;gap:12px}

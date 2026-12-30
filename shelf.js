@@ -794,6 +794,47 @@
       update(s,true,`[data-do="open"][data-id="${key}"]`);
     });
   }
+  // Capture before navigation can replace the button. Keep feedback out of the layout.
+  function buttonFeedback(event) {
+    const button=event.target.closest('button:enabled,.wl-picker,.wl-drop,a');
+    if(!button || !motionAllowed() || !button.animate || button.classList.contains('wl-hop')) return;
+    if(event.target.matches('input[type=file]')) return;
+    const rect=button.getBoundingClientRect();
+    if(!rect.width) return;
+    const action=button.dataset.do;
+    const heart=action==='heart' && button.getAttribute('aria-pressed')!=='true';
+    const festive=heart || ['surprise','mix-books','done','save'].includes(action);
+    const x=event.detail?event.clientX:rect.left+rect.width/2;
+    const y=event.detail?event.clientY:rect.top+rect.height/2;
+    const fx=document.createElement('span');
+    fx.className='wl-tap-fx';
+    fx.setAttribute('aria-hidden','true');
+    fx.style.left=x+'px';
+    fx.style.top=y+'px';
+    fx.style.color=getComputedStyle(button).getPropertyValue('--wl-tone');
+    (document.fullscreenElement||document.body).append(fx);
+    const ring=document.createElement('span');
+    fx.append(ring);
+    ring.animate([{scale:'.25',opacity:.8},{scale:'1.4',opacity:0}],
+      {duration:430,easing:'ease-out',fill:'forwards'});
+    const count=festive?9:4;
+    for(let i=0;i<count;i++) {
+      const dot=document.createElement('i');
+      dot.textContent=heart && i%2===0?'♥':i%2?'✦':'•';
+      const angle=(i/count)*Math.PI*2+.35;
+      const radius=(festive?44:24)+i%3*6;
+      fx.append(dot);
+      dot.animate([
+        {transform:'scale(.2)',opacity:0},
+        {opacity:1,offset:.18},
+        {transform:`translate(${Math.cos(angle)*radius}px,${Math.sin(angle)*radius-10}px) rotate(${i%2?45:-45}deg) scale(1.1)`,opacity:0}
+      ],{duration:festive?610:430,easing:'cubic-bezier(.12,.58,.32,1)',fill:'forwards'});
+    }
+    setTimeout(()=>fx.remove(),680);
+    button.animate([{scale:'.95'},{scale:'1.035',offset:.52},{scale:'1'}],
+      {duration:320,easing:'ease-out'});
+  }
+  root.addEventListener('click',buttonFeedback,true);
   function wire(s) {
     s.el.addEventListener('error',event=>{
       const img=event.target;
