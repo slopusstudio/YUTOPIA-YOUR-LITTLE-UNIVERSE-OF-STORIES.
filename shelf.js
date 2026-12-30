@@ -36,8 +36,11 @@
     if (online) {
       try {
         const rows = await fetch(apiUrl + '/picks').then(r => r.ok ? r.json() : Promise.reject());
-        shelf = rows.map((row, index) => ({
-          key: index, apiId: row.id, title: row.title, kind: row.kind, note: row.note || '',
+        const local=new Map(shelf.filter(x=>x.apiId).map(x=>[String(x.apiId),x]));
+        let key=Math.max(0,...shelf.map(x=>x.key));
+        shelf = rows.map(row => ({
+          ...(local.get(String(row.id)) || {key:++key}),
+          apiId:row.id,title:row.title,kind:row.kind,...drive.unpack(row.note || ''),
           favorite: !!row.favorite, done: !!row.finished
         }));
       } catch {
@@ -51,14 +54,17 @@
     const oldMap = new Map(previous.map(x => [x.apiId, x]));
     const nextMap = new Map(next.map(x => [x.apiId, x]));
     for (const item of previous) if (item.apiId && !nextMap.has(item.apiId)) {
-      await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {method:'DELETE'});
+      const response=await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {method:'DELETE'});
+      if (!response.ok) throw new Error('Could not remove this pick.');
     }
     for (const item of next) {
-      const payload = {title:item.title, kind:item.kind, note:item.note, favorite:item.favorite, finished:item.done};
+      if (previous.includes(item)) continue;
+      const payload = {title:item.title, kind:item.kind, note:drive.pack(item), favorite:item.favorite, finished:item.done};
       if (item.apiId && oldMap.has(item.apiId)) {
-        await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {
+        const response=await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {
           method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
         });
+        if (!response.ok) throw new Error('Could not update this pick.');
       } else {
         const result = await fetch(apiUrl + '/picks', {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
@@ -67,7 +73,7 @@
       }
     }
   }
-  async function persist(s,{picks=shelf,design=selected,writes={}},success) {
+  async function persist(s,{picks=shelf,design=selected,writes={},upload},success) {
     if (busy) return;
     const data={version,picks,design};
     const status=s.el.querySelector('.wl-status');
@@ -76,6 +82,8 @@
     target.inert=true;
     status.textContent='Saving…';
     try {
+      if (upload) await upload(status);
+      status.textContent='Saving…';
       await syncRemote(shelf, picks);
       if (fileReady) await library.commit(data,writes);
       else if (standalone) localStorage.setItem(storageKey,JSON.stringify(data));
@@ -130,7 +138,7 @@
   const label = type => ({All:'All picks', Movie:'Movies', Series:'Series', Book:'Books'})[type];
   const navLabels = s => [['Our shelf','Discover','Our notes'][s.i], 'Favorites', 'Finished','Uploads'];
   function visible(s) {
-    const picks = shelf.filter(x => (s.section === 0 || (s.section === 1 ? x.favorite : s.section === 3 ? x.file : x.done)) &&
+    const picks = shelf.filter(x => (s.section === 0 || (s.section === 1 ? x.favorite : s.section === 3 ? x.file || x.driveId : x.done)) &&
       (s.filter === 'All' || x.kind === s.filter));
     if (s.order === 1) picks.sort((a,b) => a.title.localeCompare(b.title));
     if (s.order === 2) picks.reverse();
@@ -205,7 +213,7 @@
     const meta = `<span class="wl-type">${icon(x.kind)}${x.kind}${x.done?`<span class="wl-done">${icon('tick')}Finished</span>`:''}</span>`;
     const note = s.showNotes && x.note ? `<span class="wl-hand">${esc(x.note)}</span>` : '';
     return `<article class="wl-tile"><button class="wl-open" data-do="open" data-id="${x.key}" aria-label="Open ${esc(x.title)}">
-      <span class="wl-framed">${poster(x)}${x.file?`<span class="wl-badge">${icon(x.kind==='Book'?'Book':'play')}</span>`:''}</span>
+      <span class="wl-framed">${poster(x)}${x.file||x.driveId?`<span class="wl-badge">${icon(x.kind==='Book'?'Book':'play')}</span>`:''}</span>
       <span class="wl-caption">${s.i===2 ? meta+caption+note : caption+meta}</span>
     </button>${favorite(x)}</article>`;
   }
@@ -233,7 +241,15 @@
         <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
-      ${fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
+      ${fileReady && online?`<div class="wl-line">
+        <button type="button" data-do="drive" class="wl-btn wl-soft">${drive.connected()?'Disconnect Google Drive':'Connect Google Drive'}</button>
+        <select name="destination" aria-label="Save attachment to">
+          <option value="local">This device only</option>
+          <option value="drive" ${drive.connected()||x?.driveId?'selected':''}>Upload to Drive</option>
+        </select></div>
+        <p class="wl-local">Drive uploads go to YUTOPIA Media. Share that folder with viewers. Titles, notes and file references are public on this shelf. Covers stay local.</p>
+        ${x?.driveId?'<button type="button" class="wl-text" data-do="unlink">Unlink Drive file on save</button>':''}`:
+        fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
       <p class="wl-status" role="alert"></p>
       <div class="wl-line">${x?'<button type="button" data-do="remove" class="wl-text">Remove pick</button>':''}
       <button class="wl-btn wl-main" type="button" data-do="save">${icon('tick')}${x?'Save changes':'Save pick'}</button></div>
@@ -249,7 +265,8 @@
         ${x.file ? `<div class="wl-file-info">${esc(x.file.name)} · ${library.bytes(x.file.size)}</div>`:''}
         <div class="wl-line">
           ${x.file?`<button data-do="read" class="wl-btn wl-main">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+(x.kind==='Series'?'Play episode':'Play movie')}</button>`:''}
-          <button data-do="done" class="wl-btn ${x.done||x.file?'wl-soft':'wl-main'}" aria-pressed="${!!x.done}">${icon('tick')}${x.done?'Finished':x.kind==='Book'?'Mark as read':'Mark as watched'}</button>
+          ${drive.valid(x.driveId)?`<a class="wl-btn wl-main" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/file/d/${x.driveId}/view">${x.kind==='Book'?'Read':'Watch'} on Drive</a>`:''}
+          <button data-do="done" class="wl-btn ${x.done||x.file||x.driveId?'wl-soft':'wl-main'}" aria-pressed="${!!x.done}">${icon('tick')}${x.done?'Finished':x.kind==='Book'?'Mark as read':'Mark as watched'}</button>
           ${favorite(x)}
         </div>
         <div class="wl-line"><button class="wl-text" data-do="edit">${icon('pen')}Edit pick</button>
@@ -267,6 +284,7 @@
       </div>` :
       s.panel.mode==='remove' ? `<div class="wl-delete"><h2 id="wl-dialog-${s.i}">Remove ${esc(x.title)}?</h2>
         <p>${x.file || x.cover?'This removes the pick, note and attached copies from the shelf. Your original files stay on your device.':'This removes the pick and its note from all three designs.'}</p>
+        ${x.driveId?'<p>The original stays in Google Drive.</p>':''}
         <div class="wl-line"><button data-do="edit" class="wl-btn wl-soft">Keep pick</button><button data-do="confirm" class="wl-btn wl-main">Remove</button></div></div>` :
       details(s,x);
     return `<div class="wl-shade"><div class="wl-dialog" role="dialog" aria-modal="true" aria-labelledby="wl-dialog-${s.i}">
@@ -322,6 +340,23 @@
     const source = `[data-do="${action}"]${id===undefined?'':`[data-id="${id}"]`}`;
     let focus=source;
     switch(action) {
+      case 'unlink':
+        s.panel.unlink=!s.panel.unlink;
+        button.textContent=s.panel.unlink?'File will be unlinked · Undo':'Unlink Drive file on save';
+        return;
+      case 'drive': {
+        const status=s.el.querySelector('.wl-status');
+        const destination=s.el.querySelector('[name=destination]');
+        status.textContent='';
+        button.disabled=true;
+        const task=button.textContent.startsWith('Disconnect')?Promise.resolve(drive.disconnect()):drive.connect();
+        task.then(()=>{
+          destination.value=drive.connected()?'drive':'local';
+          button.textContent=drive.connected()?'Disconnect Google Drive':'Connect Google Drive';
+          status.textContent=drive.connected()?'Connected. Choose a file and save your pick.':'Disconnected.';
+        }).catch(err=>{status.textContent=err.message;}).finally(()=>{button.disabled=false;});
+        return;
+      }
       case 'save': savePick(s); return;
       case 'section': reset(s); s.section=Number(id); break;
       case 'home': reset(s); break;
@@ -377,10 +412,25 @@
     }
     const entry={favorite:false,done:false,...item,key,title,kind,note,...attachments.meta};
     const picks=item?shelf.map(x=>x===item ? entry : x):[entry,...shelf];
-    persist(s,{picks,writes:attachments.writes},()=>{
+    const slot='file:'+key;
+    const blob=attachments.writes?.[slot];
+    const cloud=s.el.querySelector('[name=destination]')?.value==='drive';
+    if (s.panel.unlink || blob) delete entry.driveId;
+    const upload=cloud && entry.file && (blob || !item?.driveId) ? async status=>{
+      const file=blob || await library.read(slot);
+      if (!file) throw new Error('Please choose the file again.');
+      if (s.panel.sent?.file!==file) {
+        status.textContent='Starting Drive upload…';
+        s.panel.sent={file,id:await drive.upload(file,entry.file.name,status)};
+      }
+      entry.driveId=s.panel.sent.id;
+      delete entry.file;
+      attachments.writes[slot]=null;
+    }:null;
+    persist(s,{picks,writes:attachments.writes,upload},()=>{
       s.panel=null;
       if (!item || !visible(s).some(x=>x.key===key)) {
-        const uploads=s.section===3 && entry.file;
+        const uploads=s.section===3 && (entry.file || entry.driveId);
         reset(s);
         if (uploads) s.section=3;
       }

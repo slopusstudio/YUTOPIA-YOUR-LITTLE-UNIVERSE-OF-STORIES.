@@ -2,6 +2,7 @@ import {copyFile, mkdir} from 'node:fs/promises';
 
 // Package only site resources. Never include files someone puts beside the project.
 const files = [
+  'drive.js',
   'index.html', 'library.css', 'shelf.css', 'library.js', 'reader.js', 'shelf.js',
   'assets/zip.min.js', 'assets/zip-LICENSE.txt',
   'assets/rooftops.webp', 'assets/night.webp',

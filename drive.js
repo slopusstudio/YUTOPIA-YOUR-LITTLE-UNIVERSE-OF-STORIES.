@@ -1,0 +1,84 @@
+const drive = (() => {
+  const scope = 'https://www.googleapis.com/auth/drive.file';
+  const client_id = '540155923812-l32d81beml8jnuln44gv04e6ru6r5tne.apps.googleusercontent.com';
+  const api = 'https://www.googleapis.com/drive/v3/files';
+  const valid = id => typeof id === 'string' && /^[A-Za-z0-9_-]{10,160}$/.test(id);
+  let token, expires, folder;
+  const connected = () => !!token && Date.now() < expires;
+  function disconnect() {
+    token = folder = null;
+  }
+  function connect() {
+    return new Promise((resolve,reject) => {
+      const fail = () => reject(new Error('Drive access was not granted. Allow popups and try connecting again.'));
+      function login() {
+        window.google.accounts.oauth2.initTokenClient({
+          client_id, scope, include_granted_scopes:false, error_callback:fail,
+          callback(result) {
+            if (!result.access_token || !result.scope?.split(' ').includes(scope)) return fail();
+            token = result.access_token;
+            expires = Date.now() + (Number(result.expires_in)-60)*1000;
+            resolve();
+          }
+        }).requestAccessToken();
+      }
+      if (window.google?.accounts?.oauth2) return login();
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.onload = login;
+      script.onerror = fail;
+      document.head.append(script);
+    });
+  }
+  async function request(url, method='GET', data, headers={}) {
+    if (!connected()) throw new Error('Reconnect Google Drive to continue.');
+    const response = await fetch(url, {
+      method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...headers},
+      body:JSON.stringify(data)
+    });
+    if (response.status===401) disconnect();
+    if (!response.ok) throw new Error((await response.json().catch(()=>null))?.error?.message || 'Drive request failed. Check your connection and reconnect.');
+    return response;
+  }
+  async function destination() {
+    if (folder) return folder;
+    const mimeType='application/vnd.google-apps.folder';
+    const q="trashed=false and 'me' in owners and mimeType='"+mimeType+"' and appProperties has { key='yutopiaFolder' and value='1' }";
+    const list=await (await request(api+'?q='+encodeURIComponent(q))).json();
+    const dir=list.files[0] || await (await request(api,'POST',{
+      name:'YUTOPIA Media',mimeType,appProperties:{yutopiaFolder:'1'}
+    })).json();
+    folder=dir.id;
+    return folder;
+  }
+  async function upload(blob,name,status) {
+    const parent=await destination();
+    const session=await request('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable','POST',
+      {name,parents:[parent],appProperties:{yutopiaMedia:'1'}},
+      {'X-Upload-Content-Type':blob.type,'X-Upload-Content-Length':String(blob.size)});
+    const url=session.headers.get('Location');
+    if (!url || new URL(url).origin!=='https://www.googleapis.com') throw new Error('Drive could not start the upload.');
+    return new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open('PUT',url);
+      xhr.responseType='json';
+      xhr.upload.onprogress=e=>{status.textContent='Uploading to Drive… '+Math.floor(100*e.loaded/blob.size)+'%';};
+      xhr.onerror=xhr.onabort=()=>reject(new Error('Upload interrupted. Check your connection and retry.'));
+      xhr.onload=()=>{
+        if (xhr.status>=200 && xhr.status<300 && valid(xhr.response?.id)) resolve(xhr.response.id);
+        else reject(new Error(xhr.response?.error?.message || 'Drive upload failed. Check your available storage.'));
+      };
+      xhr.send(blob);
+    });
+  }
+  // The existing shelf endpoint round-trips notes. Store only a private file reference.
+  const marker=/(?:^|\n)\[YUTOPIA Drive:([A-Za-z0-9_-]{10,160})\]$/;
+  function unpack(note) {
+    const match=note.match(marker);
+    return {note:note.replace(marker,''),driveId:match?.[1]};
+  }
+  function pack(item) {
+    return item.note+(valid(item.driveId)?'\n[YUTOPIA Drive:'+item.driveId+']':'');
+  }
+  return {connect,disconnect,connected,upload,pack,unpack,valid};
+})();
