@@ -10,6 +10,7 @@ api/*
 !api/invite.js
 !api/pdf.js
 !api/picks.js
+!api/episodes.js
 !library.css
 !reader.js
 !pdf-view.js

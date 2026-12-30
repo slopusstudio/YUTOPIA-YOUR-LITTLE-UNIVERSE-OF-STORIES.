@@ -41,11 +41,20 @@
         const rows = await fetch(picksUrl).then(r => r.ok ? r.json() : Promise.reject());
         const local=new Map(shelf.filter(x=>x.apiId).map(x=>[String(x.apiId),x]));
         let key=Math.max(0,...shelf.map(x=>x.key));
-        shelf = rows.map(row => ({
+        const loaded = rows.map(row => ({
           ...(local.get(String(row.id)) || {key:++key}),
           apiId:row.id,kind:row.kind,...drive.unpack(row,local.get(String(row.id))),
-          favorite: !!row.favorite, done: !!row.finished
+          favorite: !!row.favorite, done: !!row.finished,episodes:[]
         }));
+        const parents=new Map(loaded.filter(x=>x.kind==='Series').map(x=>[String(x.apiId),x]));
+        shelf=loaded.filter(x=>{
+          const link=x.kind==='Series' && x.note.match(/^\[YUTOPIA Episode:([\w-]+):(\d+):(\d+)\]$/);
+          const parent=link && parents.get(link[1]);
+          if(!parent||parent===x||!drive.valid(x.driveId)) return true;
+          parent.episodes.push({apiId:x.apiId,driveId:x.driveId,season:+link[2],number:+link[3],title:x.title,key:'episode-'+x.apiId});
+          return false;
+        });
+        for(const x of shelf) x.episodes.sort((a,b)=>a.season-b.season||a.number-b.number);
       } catch {
         shelfUnavailable=true;
       }
@@ -65,18 +74,20 @@
       [{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0)'}],
       {duration:680,easing:'cubic-bezier(.2,.75,.22,1)'});
   }
-  async function syncRemote(previous, next) {
+  async function syncRemote(previous, next,children=false) {
     if (!online) return;
+    const childRows=items=>items.flatMap(x=>(x.episodes||[]).map(ep=>({
+      ...ep,kind:'Series',favorite:false,done:false,parent:ep,
+      note:'[YUTOPIA Episode:'+x.apiId+':'+ep.season+':'+ep.number+']'
+    })));
     const oldMap = new Map(previous.map(x => [x.apiId, x]));
     const nextMap = new Map(next.map(x => [x.apiId, x]));
-    for (const item of previous) if (item.apiId && !nextMap.has(item.apiId)) {
-      const response=await fetch(picksUrl+'?id='+encodeURIComponent(item.apiId), {method:'DELETE'});
-      if (!response.ok) throw new Error('Could not remove this pick.');
-    }
     for (const item of next) {
       if (previous.includes(item)) continue;
+      const old=oldMap.get(item.apiId);
+      if(children && old && old.title===item.title && old.note===item.note && old.driveId===item.driveId) continue;
       const payload = {...drive.pack(item),kind:item.kind,favorite:item.favorite,finished:item.done};
-      if (item.apiId && oldMap.has(item.apiId)) {
+      if (item.apiId) {
         const response=await fetch(picksUrl+'?id='+encodeURIComponent(item.apiId), {
           method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
         });
@@ -84,12 +95,18 @@
       } else {
         const result = await fetch(picksUrl, {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
-        }).then(r => r.ok ? r.json() : Promise.reject());
+        }).then(r => r.ok ? r.json() : Promise.reject(new Error('Could not save to the shared shelf. Retry Save without closing this form.')));
         item.apiId = result.id;
+        if(item.parent) item.parent.apiId=result.id;
       }
     }
+    if(!children) await syncRemote(childRows(previous),childRows(next),true);
+    for (const item of previous) if (item.apiId && !nextMap.has(item.apiId)) {
+      const response=await fetch(picksUrl+'?id='+encodeURIComponent(item.apiId), {method:'DELETE'});
+      if (!response.ok) throw new Error('Could not remove this pick.');
+    }
   }
-  async function persist(s,{picks=shelf,design=selected,writes={},upload},success) {
+  async function persist(s,{picks=shelf,design=selected,writes={},upload,draft},success) {
     if (busy) return;
     const data={version,picks,design};
     const status=s.el.querySelector('.wl-status');
@@ -100,13 +117,15 @@
     try {
       if (upload) await upload(status);
       status.textContent='Saving…';
-      await syncRemote(shelf, picks);
+      await syncRemote(shelf,picks);
       if (fileReady) await library.commit(data,writes);
       else if (standalone) localStorage.setItem(storageKey,JSON.stringify(data));
       else if (new TextEncoder().encode(JSON.stringify(data)).length < 15000) {
         window.openai?.setWidgetState?.({modelContent:null,privateContent:data})?.catch(()=>{});
       }
     } catch (error) {
+      // Retain successful row IDs if a later episode fails during this save.
+      if(draft?.apiId && draft.episodes?.length) s.panel.savedDraft=draft;
       status.textContent=standalone ? library.errorText(error) : 'Couldn’t save your pick.';
       const selector=target.querySelector('[data-choose=design]');
       if (selector) selector.value=selected;
@@ -156,7 +175,7 @@
   const navLabels = s => [['Our shelf','Discover','Our notes'][s.i], 'Favorites', 'Finished','Uploads'];
   function visible(s) {
     const terms=s.query.trim().toLowerCase().split(/\s+/);
-    const picks = shelf.filter(x => (s.section === 0 || (s.section === 1 ? x.favorite : s.section === 3 ? x.file || x.driveId : x.done)) &&
+    const picks = shelf.filter(x => (s.section === 0 || (s.section === 1 ? x.favorite : s.section === 3 ? x.file || x.driveId || x.episodes?.length : x.done)) &&
       (s.filter === 'All' || x.kind === s.filter) &&
       terms.every(t=>(x.title+' '+x.note+' '+label(x.kind)).toLowerCase().includes(t)));
     if (s.order === 1) picks.sort((a,b) => a.title.localeCompare(b.title));
@@ -326,10 +345,11 @@
   }
   function tile(x,s) {
     const caption = `<span class="wl-title">${esc(x.title)}</span>`;
-    const meta = `<span class="wl-type">${icon(x.kind)}${x.kind}${x.done?`<span class="wl-done">${icon('tick')}Finished</span>`:''}</span>`;
+    const total=(x.episodes?.length||0)+(x.file||x.driveId?1:0);
+    const meta = `<span class="wl-type">${icon(x.kind)}${x.kind==='Series'&&total?total+(total===1?' episode':' episodes'):x.kind}${x.done?`<span class="wl-done">${icon('tick')}Finished</span>`:''}</span>`;
     const note = s.showNotes && x.note ? `<span class="wl-hand">${esc(x.note)}</span>` : '';
     return `<article class="wl-tile"><button class="wl-open" data-do="open" data-id="${x.key}" aria-label="Open ${esc(x.title)}">
-      <span class="wl-framed">${poster(x)}${x.file||x.driveId?`<span class="wl-badge">${icon(x.kind==='Book'?'Book':'play')}</span>`:''}</span>
+      <span class="wl-framed">${poster(x)}${x.file||x.driveId||x.episodes?.length?`<span class="wl-badge">${icon(x.kind==='Book'?'Book':'play')}</span>`:''}</span>
       <span class="wl-caption">${s.i===2 ? meta+caption+note : caption+meta}</span>
     </button>${favorite(x)}</article>`;
   }
@@ -372,10 +392,17 @@
   function editor(s,x) {
     return `<div class="wl-form">
       <h2 id="wl-dialog-${s.i}">${x?'Edit pick':'Add a pick'}</h2>
-      ${fileReady?library.controls(icon):standalone?'<p role="alert">File storage is unavailable. Allow site storage to attach a movie or book.</p>':''}
       <div class="wl-fields">
         <label>Title<input name="title" required maxlength="80" value="${esc(x?.title||'')}" placeholder="Movie, series or book title"></label>
         <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.panel.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
+      </div>
+      ${fileReady?library.controls(icon):standalone?'<p role="alert">File storage is unavailable. Allow site storage to attach a movie or book.</p>':''}
+      <div class="wl-episode-editor" hidden>
+        ${x?.kind==='Series'&&(x.file||x.driveId)?'<p class="wl-local">Your original video stays as Season 1, Episode 1.</p>':''}
+        ${online?`<div class="wl-import"><label>From Google Drive<input type="url" name="episode-link" placeholder="Paste a folder or video link"></label>
+          <button type="button" class="wl-btn wl-soft" data-import>Import</button>
+          <small class="wl-local">Use a viewer-accessible folder with videos directly inside. Import again to add new episodes. No re-upload.</small>
+          <small class="wl-local" role="status"></small></div>`:''}
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
       ${online?`<p class="wl-local">Saving shares your cover, title and note with everyone. Anyone with the link can view or download your file.</p>
@@ -386,12 +413,23 @@
       <button class="wl-btn wl-main" type="button" data-do="save">${icon('tick')}${x?'Save changes':'Save pick'}</button></div>
     </div>`;
   }
+  function episodeList(x) {
+    if(x.kind!=='Series') return '';
+    const rows=x.episodes||[];
+    let season;
+    return `<div class="wl-episode-list">${rows.map((ep,i)=>{
+      const heading=ep.season!==season?`<h3>Season ${ep.season}</h3>`:'';
+      season=ep.season;
+      return `${heading}<button data-do="episode" data-episode="${i}"><b>${ep.number}</b><span>${esc(ep.title)}</span>${icon('play')}</button>`;
+    }).join('')}<button class="wl-text" data-do="edit">${icon('plus')}Add episodes</button></div>`;
+  }
   function details(s,x) {
     return `<div class="wl-details">
       <div class="wl-book">${poster(x)}</div>
       <div class="wl-copy">
         <span class="wl-type">${icon(x.kind)}${x.kind}</span>
         <h2 id="wl-dialog-${s.i}">${esc(x.title)}</h2>
+        ${episodeList(x)}
         ${x.kind==='Book'&&!x.file&&!drive.valid(x.driveId)?'<p class="wl-file-info">No book file is linked to this pick.</p>':''}
         ${x.file ? `<div class="wl-file-info">${esc(x.file.name)} · ${library.bytes(x.file.size)}</div>`:''}
         <div class="wl-line">
@@ -423,8 +461,13 @@
       <button class="wl-text" data-do="retry">Reload</button></div>
     </div>`;
   }
+  function playing(s) {
+    const show=get(s.panel.key);
+    const ep=show?.episodes?.[s.panel.episode];
+    return ep?{...ep,kind:'Series',title:show.title+' · S'+ep.season+' E'+ep.number+' · '+ep.title}:show;
+  }
   function panel(s) {
-    const x = get(s.panel.key);
+    const x = playing(s);
     const content = s.panel.mode==='profiles' ? profilePanel(s) : s.panel.mode==='edit' ? editor(s,x) :
       s.panel.mode==='preview' && drive.valid(x.driveId) ? preview(s,x) :
       s.panel.mode==='read' ? `<div class="wl-reader">
@@ -435,7 +478,8 @@
       </div>` :
       s.panel.mode==='remove' ? `<div class="wl-delete"><h2 id="wl-dialog-${s.i}">Remove ${esc(x.title)}?</h2>
         <p>${x.file || x.cover?'This removes the pick, note and attached copies from the shelf. Your original files stay on your device.':'This removes the pick and its note from all three designs.'}</p>
-        ${x.driveId?'<p>The original stays in Google Drive.</p>':''}
+      ${x.episodes?.length?`<p>This also removes ${x.episodes.length} episodes from the shelf.</p>`:''}
+      ${x.driveId||x.episodes?.some(ep=>ep.driveId)?'<p>Originals stay in Google Drive.</p>':''}
         <div class="wl-line"><button data-do="edit" class="wl-btn wl-soft">Keep pick</button><button data-do="confirm" class="wl-btn wl-main">Remove</button></div></div>` :
       details(s,x);
     return `<div class="wl-shade"><div class="wl-dialog" role="dialog" aria-modal="true" aria-labelledby="wl-dialog-${s.i}">
@@ -482,7 +526,7 @@
       s.disposePanelCovers=library.covers(s.el.querySelector('.wl-dialog'));
       const item=get(s.panel?.key);
       if (s.panel?.mode==='edit' && s.el.querySelector('.wl-attachments')) s.attachments=library.attach(s.el.querySelector('.wl-dialog .wl-form'),item);
-      if (s.panel?.mode==='read') s.disposeReader=reader.mount(s.el.querySelector('.wl-reader'),item);
+      if (s.panel?.mode==='read') s.disposeReader=reader.mount(s.el.querySelector('.wl-reader'),playing(s));
     }
   }
   function showLocal() {
@@ -698,7 +742,12 @@
         persist(s,{picks},()=>update(s,true,focus));
         return;
       }
-      case 'back': s.panel.mode='view'; break;
+      case 'episode': {
+        s.panel.episode=Number(button.dataset.episode);
+        s.panel.mode=item.episodes[s.panel.episode].driveId?'preview':'read';
+        break;
+      }
+      case 'back': delete s.panel.episode; s.panel.mode='view'; break;
       case 'expand': {
         const dialog=s.el.querySelector('.wl-dialog');
         const frame=dialog.querySelector('.wl-pdf')?dialog:dialog.querySelector('.wl-preview iframe');
@@ -713,6 +762,7 @@
       case 'confirm': {
         const picks=shelf.filter(x=>x.key!==item.key);
         const writes={['file:'+item.key]:null,['cover:'+item.key]:null};
+        for(const ep of item.episodes||[]) writes['file:'+ep.key]=null;
         persist(s,{picks,writes},()=>{s.panel=null;update(s,true);});
         return;
       }
@@ -746,6 +796,11 @@
       return;
     }
     const entry={favorite:false,done:false,...item,key,title,kind,note,...attachments.meta};
+    if(s.panel.savedDraft) {
+      entry.apiId=s.panel.savedDraft.apiId;
+      const saved=new Map(s.panel.savedDraft.episodes.map(ep=>[ep.key,ep.apiId]));
+      for(const ep of entry.episodes||[]) ep.apiId??=saved.get(ep.key);
+    }
     const picks=item?shelf.map(x=>x===item ? entry : x):[entry,...shelf];
     const slot='file:'+key;
     const blob=attachments.writes?.[slot];
@@ -755,7 +810,7 @@
     const coverBlob=attachments.writes?.[coverSlot];
     if(coverBlob===null) delete entry.coverId;
     const shareCover=cloud && fileReady && entry.cover && !entry.cover.remote && (coverBlob || !entry.coverId);
-    const upload=cloud && (shareCover || blob) ? async status=>{
+    const upload=cloud && (shareCover || blob || attachments.uploads?.length) ? async status=>{
       if(shareCover) {
         const source=coverBlob || await library.read(coverSlot);
         if(!source) throw new Error('Choose the cover again or remove it to continue.');
@@ -767,6 +822,15 @@
         if(!s.panel.coverSent.shared) await drive.share(s.panel.coverSent);
         entry.coverId=s.panel.coverSent.id;
         entry.cover={name:'Shared cover',remote:true};
+      }
+      for(const [i,{ep,data}] of (attachments.uploads||[]).entries()) {
+        const progress={set textContent(msg){status.textContent='Episode '+(i+1)+' of '+attachments.uploads.length+' · '+msg}};
+        progress.textContent='Starting upload…';
+        ep.sent??=await drive.upload(ep.blob,ep.file.name,progress);
+        if(!ep.sent.shared) await drive.share(ep.sent);
+        data.driveId=ep.sent.id;
+        delete data.file;
+        delete attachments.writes['file:'+data.key];
       }
       if(!blob) return;
       const file=blob || await library.read(slot);
@@ -783,10 +847,10 @@
       delete entry.file;
       attachments.writes[slot]=null;
     }:null;
-    persist(s,{picks,writes:attachments.writes,upload},()=>{
+    persist(s,{picks,writes:attachments.writes,upload,draft:entry},()=>{
       s.panel=null;
       if (!item || !visible(s).some(x=>x.key===key)) {
-        const uploads=s.section===3 && (entry.file || entry.driveId);
+        const uploads=s.section===3 && (entry.file || entry.driveId || entry.episodes?.length);
         reset(s);
         if (uploads) s.section=3;
       }

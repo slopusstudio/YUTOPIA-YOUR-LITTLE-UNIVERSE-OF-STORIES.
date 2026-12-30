@@ -100,10 +100,10 @@ const library = (() => {
     return `<div class="wl-attachments">
       <div class="wl-slot" data-slot="file">
         <label class="wl-drop">
-          <input type="file" name="file" aria-label="Upload a movie, episode or book" accept="${media.map(x=>'.'+x).join(',')}">
+          <input type="file" multiple name="file" aria-label="Upload a movie, episodes or book" accept="${media.map(x=>'.'+x).join(',')}">
           <span class="wl-upload-glyph">${icon('upload')}</span>
           <span><strong>Choose a movie, episode or book</strong>
-          <small>Or drop it here · MP4, M4V, WebM, MOV, PDF, EPUB, TXT</small></span>
+          <small>Select multiple videos for a series · MP4, M4V, WebM, MOV, PDF, EPUB, TXT</small></span>
         </label>
         <button type="button" class="wl-clear" aria-label="Remove attachment" hidden>${icon('close')}</button>
       </div>
@@ -126,6 +126,74 @@ const library = (() => {
     const meta={file:item?.file,cover:item?.cover};
     let autoTitle='';
     let pending=0;
+    const list=editor.querySelector('.wl-episode-editor');
+    const episodes=[];
+    function addEpisode(ep) {
+      const row=document.createElement('div');
+      row.className='wl-episode-row';
+      row.innerHTML='<label>Season<input type="number" min="1" max="999" inputmode="numeric"></label><label>Ep.<input type="number" min="1" max="9999" inputmode="numeric"></label><label>Episode title<input maxlength="80"></label><button type="button" aria-label="Remove episode">×</button><small></small>';
+      const [season,number,title]=row.querySelectorAll('input');
+      season.value=ep.season;
+      number.value=ep.number;
+      title.value=ep.title;
+      const remove=row.querySelector('button');
+      remove.setAttribute('aria-label','Remove episode '+ep.number+' from the list');
+      row.querySelector('small').textContent=ep.file?.name||(ep.apiId?'Saved episode':'Google Drive · linked');
+      const record={ep,season,number,title};
+      row.querySelector('button').onclick=()=>{
+        episodes.splice(episodes.indexOf(record),1);
+        row.remove();
+        error.textContent='';
+      };
+      episodes.push(record);
+      list.append(row);
+    }
+    for(const ep of item?.episodes||[]) addEpisode({...ep});
+    function appendVideo(file,blob) {
+      const base=file.name.replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ').trim();
+      const match=base.match(/\b(?:s(?:eason)?\s*(\d{1,3})\s*[- ]*)?e(?:p(?:isode)?)?\s*(\d{1,4})\b/i)
+        ||base.match(/\b(\d{1,3})x(\d{1,4})\b/i);
+      const last=episodes.at(-1);
+      const season=Number(match?.[1]||last?.season.value||1);
+      const num=Number(match?.[2])||Math.max(season===1&&(item?.file||item?.driveId)?1:0,0,...episodes.filter(r=>+r.season.value===season).map(r=>+r.number.value))+1;
+      const clean=s=>s.replace(/^[\s-]+|[\s-]+$/g,'');
+      if(!title.value.trim()||title.value===autoTitle) {
+        autoTitle=clean(match?base.slice(0,match.index):base.replace(/\s*\d+$/,'' )).slice(0,80);
+        title.value=autoTitle;
+        title.setCustomValidity('');
+      }
+      const name=match?clean(base.slice(match.index+match[0].length)):base;
+      addEpisode({key:crypto.randomUUID(),season,number:num,title:(name||'Episode '+num).slice(0,80),
+        ...(blob?{file,blob}:{driveId:file.id})});
+    }
+    const importer=list.querySelector('[data-import]');
+    if(importer) importer.onclick=async()=>{
+      const field=list.querySelector('[name=episode-link]');
+      const message=list.querySelector('[role=status]');
+      const match=field.value.trim().match(/^https:\/\/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders|file\/d)\/([\w-]{10,160})(?:[/?#]|$)/);
+      if(!match) {message.textContent='Paste a Google Drive folder or video link.';return}
+      pending++;
+      importer.disabled=true;
+      message.textContent='Checking Drive…';
+      try {
+        let files;
+        if(match[0].includes('/file/d/')) files=[{id:match[1],name:'Episode.mp4'}];
+        else {
+          const response=await fetch('/api/episodes?id='+match[1]);
+          if(!response.ok) throw Error('Cannot read that folder. Check viewer access or paste individual video links.');
+          files=await response.json();
+        }
+        if(!files.length) throw Error('No videos found. Use a folder with viewer access and videos directly inside, or paste a video link.');
+        const before=episodes.length;
+        for(const video of files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))) {
+          if(!drive.valid(video.id)||item?.driveId===video.id||episodes.some(r=>r.ep.driveId===video.id)) continue;
+          appendVideo(video);
+        }
+        field.value='';
+        message.textContent=(episodes.length-before)+' added · '+(files.length-episodes.length+before)+' already linked. Check titles and numbers, then save.';
+      } catch(err) {message.textContent=err.message}
+      finally {pending--;importer.disabled=false}
+    };
     for (const el of editor.querySelectorAll('[data-slot]')) {
       const slot=el.dataset.slot;
       const clear=el.querySelector('button');
@@ -134,9 +202,30 @@ const library = (() => {
       const name=el.querySelector('strong');
       const hint=el.querySelector('small');
       const original=[name.textContent,hint.textContent];
+      if(slot==='file') {
+        kind.onchange=()=>{
+          const series=kind.value==='Series';
+          list.hidden=!series;
+          input.accept=series?'.mp4,.m4v,.mov,.webm':media.map(x=>'.'+x).join(',');
+          if(series && changes.file && !book(meta.file.ext)) {
+            appendVideo(meta.file,changes.file);
+            delete changes.file;
+            meta.file=item?.file;
+          }
+          paint();
+        };
+        kind.onchange();
+      }
       let attempt=0;
       function paint() {
         const failed=rejected.has(slot);
+        if(slot==='file' && kind.value==='Series'&&!failed) {
+          name.textContent='Add episodes';
+          hint.textContent='Choose or drop multiple videos · MP4, M4V, WebM, MOV';
+          clear.hidden=true;
+          el.classList.remove('wl-attached','wl-rejected');
+          return;
+        }
         const data=failed?null:meta[slot];
         name.textContent=data?.name || original[0];
         hint.textContent=failed?'Try again or dismiss with ×':data?.remote?'Visible to everyone · Click to replace':data ? bytes(data.size)+' · Click to replace' : original[1];
@@ -152,6 +241,20 @@ const library = (() => {
         pending++;
         error.textContent='';
         try {
+          if(slot==='file' && (list.length>1||kind.value==='Series')) {
+            const checked=[];
+            for(const video of [...list].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))) {
+              const data=await validate(video,slot);
+              if(book(data.ext)) throw new Error('Choose video files for episodes.');
+              checked.push([data,video.slice(0,video.size,mime[data.ext])]);
+            }
+            if(id!==attempt) return;
+            kind.value='Series';
+            kind.onchange();
+            for(const pair of checked) appendVideo(...pair);
+            rejected.delete(slot);
+            return;
+          }
           if (list.length>1) throw new Error('Choose one file per pick.');
           const data=await validate(file,slot);
           if (id!==attempt) return;
@@ -162,6 +265,7 @@ const library = (() => {
           if (slot==='file') {
             if (book(data.ext)) kind.value='Book';
             else if (kind.value==='Book') kind.value='Movie';
+            kind.onchange();
             if (!title.value.trim() || title.value===autoTitle) {
               autoTitle=file.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim().slice(0,80);
               title.value=autoTitle;
@@ -208,7 +312,28 @@ const library = (() => {
       }
       const writes={};
       for (const [slot,value] of Object.entries(changes)) writes[slot+':'+key]=value;
-      return {meta,writes};
+      const uploads=[];
+      if(kind.value!=='Series' && (episodes.length||item?.episodes?.length))
+        throw new Error('Keep Series selected while episodes are attached.');
+      if(kind.value==='Series') {
+        const seen=new Set(item?.file||item?.driveId?['1:1']:[]);
+        meta.episodes=episodes.map(({ep,season,number,title})=>{
+          const pos=Number(season.value)+':'+Number(number.value);
+          if(!+season.value||!+number.value||!season.validity.valid||!number.validity.valid)
+            throw new Error('Enter a positive season and episode number for each video.');
+          if(seen.has(pos)) throw new Error('Each episode needs a different number in its season.');
+          seen.add(pos);
+          const {blob,sent,...data}=ep;
+          Object.assign(data,{season:+season.value,number:+number.value,title:title.value.trim()||'Episode '+number.value});
+          if(blob) {
+            writes['file:'+data.key]=blob;
+            uploads.push({ep,data});
+          }
+          return data;
+        }).sort((a,b)=>a.season-b.season||a.number-b.number);
+        for(const old of item?.episodes||[]) if(!meta.episodes.some(ep=>ep.key===old.key)) writes['file:'+old.key]=null;
+      }
+      return {meta,writes,uploads};
     };
   }
   async function thumbnail(file) {

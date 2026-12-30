@@ -3,6 +3,29 @@
 .wl-dialog:has(.wl-attachments) .wl-form {gap:16px}
 .wl-form .wl-fields {display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,28%);gap:12px}
 .wl-attachments {display:grid;gap:10px;min-width:0}
+.wl-episode-editor {display:grid;gap:12px;min-width:0}
+.wl-import,.wl-episode-row {
+  display:grid;align-items:end;gap:8px;grid-template-columns:minmax(0,1fr) auto;
+  padding:12px;background:var(--wl-soft);border-radius:15px;min-width:0
+}
+.wl .wl-import button {background:var(--wl-accent);color:var(--wl-on);min-height:42px}
+.wl-import small,.wl-episode-row small {grid-column:1/-1;overflow-wrap:anywhere}
+.wl-import small:empty {display:none}
+.wl-episode-row {grid-template-columns:74px 68px minmax(0,1fr) 34px;background:var(--wl-paper);border:1px solid var(--wl-edge)}
+.wl .wl-episode-row label {font-size:13px}
+.wl .wl-episode-row input {padding:9px 6px}
+.wl-episode-row small {color:var(--wl-muted)}
+.wl .wl-episode-row button {min-height:40px;font-size:22px;color:var(--wl-tone)}
+.wl .wl-episode-list {display:grid;gap:5px;margin:12px 0;max-height:40dvh;overflow:auto;overscroll-behavior:contain}
+.wl .wl-episode-list h3 {text-align:left;margin:8px 0 3px;font-size:14px;color:var(--wl-muted)}
+.wl .wl-episode-list [data-do=episode] {display:grid;grid-template-columns:32px minmax(0,1fr) 22px;text-align:left;gap:8px;padding:10px 12px;background:var(--wl-soft);border-radius:12px}
+.wl-episode-list b,.wl-episode-list svg {color:var(--wl-tone)}
+@container (max-width:480px) {
+  .wl-episode-row {grid-template-columns:1fr 1fr 36px}
+  .wl-episode-row label:nth-child(3) {grid-column:1/-1}
+  .wl-episode-row button {grid-column:3;grid-row:1}
+  .wl .wl-import button {padding-inline:10px}
+}
 .wl-slot {position:relative;min-width:0}
 .wl-slot .wl-drop {
   position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px;
