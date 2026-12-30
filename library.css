@@ -246,3 +246,16 @@
 @container (max-width:360px) {
   .wl .wl-tools .wl-tabs button {padding-inline:.8cqw}
 }
+.wl .wl-jacket {
+  display:grid;grid-template-rows:14% 34% 40% 12%;place-items:center;text-align:center;
+  color:#fff4d9;padding:6% 7%;isolation:isolate;
+  background:linear-gradient(90deg,#10081766,transparent 4%,#ffffff15 5%,#0002 6%,transparent 8%),
+    radial-gradient(ellipse at 50% 34%,hsl(var(--hue) 49% 44%),transparent 65%),
+    linear-gradient(145deg,hsl(calc(var(--hue) + 28) 51% 26%),hsl(var(--hue) 55% 12%));
+}
+.wl-jacket::before,.wl-jacket::after {content:"";position:absolute;inset:4% 6%;border:1px solid #ffdc995e;pointer-events:none;z-index:-1}
+.wl-jacket::after {inset:17% 23% 50%;border-radius:50%;box-shadow:0 0 0 3px #ffdc991c}
+.wl-jacket svg {height:83%;width:55%;color:#ffda98;filter:drop-shadow(0 2px 3px #1a001933)}
+.wl-jacket-author {font:600 5.5cqw/1.12 var(--wl-sans);letter-spacing:.09em;text-transform:uppercase}
+.wl-jacket-title {font:400 var(--type-size)/1.03 var(--wl-serif);text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 2px 6px #12091444}
+.wl-ornament {color:#ffda98;font-size:6cqw}

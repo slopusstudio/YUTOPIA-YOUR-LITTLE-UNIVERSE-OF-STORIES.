@@ -170,6 +170,10 @@
     return choices[Math.floor(Math.random()*choices.length)];
   }
   function poster(x) {
+    if(x.kind==='Book'&&!x.coverId&&!x.cover){
+      const jacket=jackets(x.title,esc);
+      if(jacket) return jacket;
+    }
     if (x.cover && !x.cover.remote && fileReady) return `<span class="wl-art wl-custom wl-image" aria-hidden="true">${icon('picture')}<img data-cover="${x.key}" alt=""></span>`;
     const thumb=drive.valid(x.coverId)?x.coverId:x.driveId;
     const image=drive.valid(thumb)?`<img class="wl-thumb" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=${thumb}&amp;sz=w640" alt="">`:'';
@@ -383,6 +387,7 @@
       </div>
       <div class="wl-display"><iframe title="${esc(x.title)}" src="https://drive.google.com/file/d/${x.driveId}/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
       <div class="wl-reader-footer"><span>${book?'Reading room':'Movie night'} · YUTOPIA</span>
+      <a href="https://drive.google.com/file/d/${x.driveId}/view" target="_blank" rel="noopener noreferrer">Open in Drive</a>
       <button class="wl-text" data-do="retry">Reload</button></div>
     </div>`;
   }

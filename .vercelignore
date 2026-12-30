@@ -4,6 +4,7 @@
 !build.mjs
 !library.js
 !drive.js
+!jackets.js
 !api/
 api/*
 !api/invite.js
