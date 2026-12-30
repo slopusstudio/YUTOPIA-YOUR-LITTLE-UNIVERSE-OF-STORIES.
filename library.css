@@ -289,6 +289,7 @@ html:has(.wl:not([hidden]) .wl-shade),html:has(.wl:not([hidden]) .wl-shade) body
 .wl-pdf-scroll [data-page] {position:relative;background:white;border-bottom:3px solid #e4dacf}
 .wl-pdf-scroll canvas {position:absolute;inset:0;width:100%;height:100%;display:block}
 .wl .wl-dialog:fullscreen {width:100%;height:100%;border-radius:0}
+.wl .wl-reader-menu {display:none}
 .wl .wl-shade:has(.wl-expanded) {padding:0}
 .wl .wl-dialog.wl-expanded {height:100%;border-radius:0}
 @media (max-width:700px),(max-height:550px),(pointer:coarse) {
@@ -310,6 +311,23 @@ html:has(.wl:not([hidden]) .wl-shade),html:has(.wl:not([hidden]) .wl-shade) body
 @media (max-height:420px) {
   .wl .wl-reader .wl-display {margin:0}
   .wl .wl-preview .wl-reader-footer {display:none}
+}
+/* Leave the page edge to edge until the reader asks for controls. */
+@media (max-width:700px),(max-height:550px),(pointer:coarse) {
+  .wl .wl-dialog:has(>.wl-reader-menu) {padding:0}
+  .wl .wl-reader-menu {
+    position:absolute;z-index:2;display:flex;right:max(6px,env(safe-area-inset-right));
+    bottom:max(8px,env(safe-area-inset-bottom));width:44px;height:44px;
+    border-radius:50%;color:white;background:radial-gradient(circle,#492f29d9 54%,transparent 57%);
+  }
+  .wl .wl-reader-menu[aria-expanded=true] {color:var(--wl-tone);background:var(--wl-soft)}
+  .wl .wl-dialog:has(>.wl-reader-menu) .wl-display {margin:0}
+  .wl .wl-dialog:has(>.wl-reader-menu) .wl-pdf {border-radius:0}
+  .wl .wl-dialog:has(>.wl-reader-menu) .wl-reader>.wl-line {padding:6px 48px 6px 10px}
+  .wl .wl-dialog:has(>.wl-reader-menu) .wl-reader-footer {
+    display:flex;min-height:58px;padding:0 62px 0 12px;padding-bottom:env(safe-area-inset-bottom)
+  }
+  .wl .wl-dialog:has(>.wl-reader-menu[aria-expanded=false]) :is(.wl-x,.wl-reader>.wl-line,.wl-pdf-tools,.wl-reader-footer) {display:none}
 }
 @container (max-width:365px) {
   .wl .wl-tools {height:auto;min-height:60px;flex-wrap:wrap;gap:4px}

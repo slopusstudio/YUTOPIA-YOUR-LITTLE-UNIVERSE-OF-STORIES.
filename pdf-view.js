@@ -8,6 +8,16 @@ function mountPdf(frame,url) {
     <button aria-label="Switch to original preview">Original</button></div>
     <div class="wl-pdf-scroll" tabindex="0" aria-label="PDF pages"><div></div></div>`;
   frame.replaceWith(box);
+  const dialog=box.closest('.wl-dialog');
+  const menu=document.createElement('button');
+  menu.className='wl-reader-menu';
+  menu.type='button';
+  menu.setAttribute('aria-label','Reading controls');
+  menu.setAttribute('aria-expanded','false');
+  menu.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  menu.onclick=()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true'));
+  dialog.prepend(menu);
+  if(menu.offsetWidth) menu.focus({preventScroll:true});
   const [minus,fit,plus,original]=box.querySelectorAll('button');
   const status=box.querySelector('[role=status]');
   const scroller=box.lastElementChild,strip=scroller.firstElementChild;
@@ -25,6 +35,7 @@ function mountPdf(frame,url) {
   function dispose() {
     if(closed) return;
     closed=true;
+    menu.remove();
     controller.abort();
     clearTimeout(timer);
     observer?.disconnect();
