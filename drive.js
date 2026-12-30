@@ -2,6 +2,18 @@ const drive = (() => {
   const scope = 'https://www.googleapis.com/auth/drive.file';
   const client_id = '540155923812-l32d81beml8jnuln44gv04e6ru6r5tne.apps.googleusercontent.com';
   const api = 'https://www.googleapis.com/drive/v3/files';
+  // Keep the owner's literal email out of the public bundle.
+  const ownerDigest='665a76c3f34539ec783ca7e164365b09a5b2470634273acd04fc64120511f008';
+  async function verifyOwner(accessToken) {
+    const response=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+      headers:{Authorization:'Bearer '+accessToken}
+    });
+    if (!response.ok) throw new Error();
+    const email=(await response.json()).user?.emailAddress?.trim().toLowerCase();
+    if (!email) throw new Error();
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email));
+    return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===ownerDigest;
+  }
   const valid = id => typeof id === 'string' && /^[A-Za-z0-9_-]{10,160}$/.test(id);
   let token, expires, folder;
   const connected = () => !!token && Date.now() < expires;
@@ -9,18 +21,26 @@ const drive = (() => {
     token = folder = null;
   }
   function connect() {
+    disconnect();
     return new Promise((resolve,reject) => {
       const fail = () => reject(new Error('Drive access was not granted. Allow popups and try connecting again.'));
       function login() {
         window.google.accounts.oauth2.initTokenClient({
           client_id, scope, include_granted_scopes:false, error_callback:fail,
-          callback(result) {
+          async callback(result) {
             if (!result.access_token || !result.scope?.split(' ').includes(scope)) return fail();
+            try {
+              if (!await verifyOwner(result.access_token)) {
+                return reject(new Error('Only the YUTOPIA owner can connect Drive. Choose the owner account.'));
+              }
+            } catch {
+              return reject(new Error('Could not verify your Drive account. Reconnect to try again.'));
+            }
             token = result.access_token;
             expires = Date.now() + (Number(result.expires_in)-60)*1000;
             resolve();
           }
-        }).requestAccessToken();
+        }).requestAccessToken({prompt:'select_account'});
       }
       if (window.google?.accounts?.oauth2) return login();
       const script = document.createElement('script');
