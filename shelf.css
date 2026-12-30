@@ -56,6 +56,44 @@
 .wl-divider {font:300 .94em/1 var(--wl-sans);opacity:.5}
 .wl-tagline {font:650 clamp(10px,.92cqw,14px)/1.35 var(--wl-sans);letter-spacing:.095em;max-width:11em;text-wrap:balance}
 .wl-letter {width:1.38em;height:auto;flex-shrink:0}
+@media (prefers-reduced-motion:no-preference) {
+  .wl-logo .wl-wordmark>svg {overflow:visible;animation:wl-mail 7s ease-in-out infinite}
+  .wl-logo .wl-letter g path[fill] {
+    transform-box:fill-box;transform-origin:center;animation:wl-seal 7s ease-in-out infinite
+  }
+  .wl-logo .wl-letter>path {animation:wl-rays 7s ease-in-out infinite}
+  @supports (-webkit-text-fill-color:transparent) and (background-clip:text) {
+    .wl-logo .wl-wordmark,.wl-logo .wl-tagline {
+      background:linear-gradient(110deg,currentColor 40%,#ec627e 47%,#ffd58a 50%,#ec627e 53%,currentColor 60%) 110% 0 / 300% 100%;
+      background-clip:text;-webkit-text-fill-color:transparent;
+      animation:wl-gleam 7s ease-in-out infinite;
+    }
+    .wl-logo .wl-tagline {animation-delay:1.05s}
+  }
+  .wl-logo:hover .wl-wordmark>svg {animation-name:wl-mail-hover}
+}
+@keyframes wl-mail {
+  0%,24%,100% {transform:none}
+  8% {transform:translateY(-.13em) rotate(-9deg)}
+  15% {transform:translateY(-.07em) rotate(6deg)}
+}
+@keyframes wl-mail-hover {
+  0%,18%,100% {transform:none}
+  6% {transform:translateY(-.12em) rotate(12deg)}
+  12% {transform:rotate(-6deg)}
+}
+@keyframes wl-seal {
+  0%,12%,23%,100% {transform:scale(1)}
+  7%,17% {transform:scale(1.38)}
+}
+@keyframes wl-rays {
+  0%,8%,18%,100% {opacity:1}
+  4%,13% {opacity:.1}
+}
+@keyframes wl-gleam {
+  0%,8% {background-position:110% 0}
+  29%,100% {background-position:-10% 0}
+}
 .wl-nav,.wl-actions,.wl-line,.wl-tabs,.wl-tools,.wl .wl-picker,.wl-type,.wl-pager {display:flex;align-items:center}
 .wl .wl-nav {gap:3cqw;font-size:.95em;font-weight:600;white-space:nowrap}
 .wl-nav button {position:relative;padding:10px 0}
