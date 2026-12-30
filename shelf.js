@@ -308,15 +308,14 @@
   }
   function collection(s,picks) {
     if(s.query.trim()&&!picks.length) return `<div class="wl-empty"><p>No matches in this section.</p><button data-do="clear-search" class="wl-btn wl-soft">Clear search</button></div>`;
-    if(s.filter==='All' && (picks.length || s.section===0)) {
+    if(s.filter==='All' && picks.length) {
       return ['Book','Movie','Series'].map(kind=>{
         const group=picks.filter(x=>x.kind===kind);
-        if(!group.length && (s.query.trim() || s.section!==0)) return '';
+        if(!group.length) return '';
         return `<section class="wl-category" aria-label="${label(kind)}">
           <div class="wl-category-head"><h2>${icon(kind)}${label(kind)} <small>${group.length}</small></h2>
           ${group.length>6?`<button class="wl-text" data-do="filter" data-id="${kind}">See all ${icon('next')}</button>`:''}</div>
-          ${group.length?`<div class="wl-grid">${group.slice(0,6).map(x=>tile(x,s)).join('')}</div>`:
-          `<button class="wl-category-add" data-do="add" data-id="${kind}">${icon('plus')}Add ${kind==='Series'?'a series':'a '+kind.toLowerCase()}</button>`}
+          <div class="wl-grid">${group.slice(0,6).map(x=>tile(x,s)).join('')}</div>
         </section>`;
       }).join('');
     }

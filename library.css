@@ -218,8 +218,7 @@
 .wl-night .wl-category h2 {font:700 clamp(20px,2cqw,28px)/1.2 var(--wl-sans)}
 .wl .wl-category h2 .wl-icon {color:var(--wl-tone);width:.88em;height:.88em}
 .wl .wl-category h2 small {font:650 13px/1 var(--wl-sans);color:var(--wl-tone);background:var(--wl-soft);padding:5px 9px;border-radius:20px}
-.wl .wl-category-add {width:100%;padding:18px;border-radius:14px;border:1px dashed var(--wl-edge);color:var(--wl-tone);font-weight:600}
-.wl .wl-category-add:hover,.wl .wl-find-tools button:hover,.wl .wl-find-tools button[aria-expanded=true] {background:var(--wl-soft)}
+.wl .wl-find-tools button:hover,.wl .wl-find-tools button[aria-expanded=true] {background:var(--wl-soft)}
 .wl .wl-find-tools {gap:6px;flex:none}
 .wl .wl-find-tools button,.wl .wl-search button {min-height:36px;min-width:36px;padding:0 10px;border-radius:22px;font-weight:600;color:var(--wl-tone)}
 .wl .wl-search {border:1px solid var(--wl-edge);border-radius:30px;padding:5px 7px 5px 16px;margin-bottom:24px;color:var(--wl-tone)}
