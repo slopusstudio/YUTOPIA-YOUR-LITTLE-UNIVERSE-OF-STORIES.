@@ -3,6 +3,7 @@
   const root = document.getElementById('with-love-preview');
   const standalone = root.dataset.local === 'true';
   const storageKey = 'with-love.collection.v1';
+  const apiUrl = 'https://yutopia-api.sakshampanwar-dream.workers.dev';
   const version = 2;
   const formats = ['Movie', 'Series', 'Book'];
   const kinds = ['All', ...formats];
@@ -14,6 +15,7 @@
   let selected = 0;
   let fileReady = false;
   let busy = false;
+  const online = location.protocol !== 'file:' && location.hostname.endsWith('vercel.app');
   const valid = x => x && Number.isSafeInteger(x.key) && x.key >= 0 &&
     formats.includes(x.kind) && typeof x.title === 'string' && typeof x.note === 'string';
   function restore(state) {
@@ -31,7 +33,39 @@
       try {backup=JSON.parse(localStorage.getItem(storageKey));} catch { /* Storage disabled. */ }
       restore(stored || backup);
     } else restore(window.openai?.widgetState?.privateContent);
+    if (online) {
+      try {
+        const rows = await fetch(apiUrl + '/picks').then(r => r.ok ? r.json() : Promise.reject());
+        shelf = rows.map((row, index) => ({
+          key: index, apiId: row.id, title: row.title, kind: row.kind, note: row.note || '',
+          favorite: !!row.favorite, done: !!row.finished
+        }));
+      } catch {
+        // The local shelf remains available if the API is temporarily unreachable.
+      }
+    }
     renderAll();
+  }
+  async function syncRemote(previous, next) {
+    if (!online) return;
+    const oldMap = new Map(previous.map(x => [x.apiId, x]));
+    const nextMap = new Map(next.map(x => [x.apiId, x]));
+    for (const item of previous) if (item.apiId && !nextMap.has(item.apiId)) {
+      await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {method:'DELETE'});
+    }
+    for (const item of next) {
+      const payload = {title:item.title, kind:item.kind, note:item.note, favorite:item.favorite, finished:item.done};
+      if (item.apiId && oldMap.has(item.apiId)) {
+        await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {
+          method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        });
+      } else {
+        const result = await fetch(apiUrl + '/picks', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        }).then(r => r.ok ? r.json() : Promise.reject());
+        item.apiId = result.id;
+      }
+    }
   }
   async function persist(s,{picks=shelf,design=selected,writes={}},success) {
     if (busy) return;
@@ -42,6 +76,7 @@
     target.inert=true;
     status.textContent='Saving…';
     try {
+      await syncRemote(shelf, picks);
       if (fileReady) await library.commit(data,writes);
       else if (standalone) localStorage.setItem(storageKey,JSON.stringify(data));
       else if (new TextEncoder().encode(JSON.stringify(data)).length < 15000) {
