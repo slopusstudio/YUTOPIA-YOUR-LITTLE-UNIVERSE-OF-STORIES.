@@ -175,7 +175,7 @@
     const thumb=drive.valid(x.coverId)?x.coverId:x.driveId;
     const useDrive=drive.valid(thumb) && (x.coverId || !jacket || x.title==='Binding 13 — Chloe Walsh');
     const src=useDrive?`https://drive.google.com/thumbnail?id=${thumb}&amp;sz=w640`:jacket;
-    const image=src?`<img class="wl-thumb" loading="lazy" referrerpolicy="no-referrer" src="${src}" ${useDrive&&jacket?`data-fallback="${jacket}"`:''} alt="">`:'';
+    const image=src?`<img class="wl-thumb" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${src}" ${useDrive&&jacket?`data-fallback="${jacket}"`:''} alt="">`:'';
     const design = (x.key + formats.indexOf(x.kind)) % 3;
     return `<span class="wl-art wl-custom tone-${design}" aria-hidden="true">${icon('sparkle')}<b>${esc(x.title)}</b>${icon(x.kind)}${image}</span>`;
   }
@@ -409,10 +409,24 @@
       <button class="wl-x" data-do="close" aria-label="Close">${icon('close')}</button>${content}
       ${s.panel.mode!=='edit'?'<p class="wl-status" role="alert"></p>':''}</div></div>`;
   }
-  function refresh(s) {
+  function refresh(s,dialogOnly=false) {
     s.disposeReader?.();
+    s.disposePanelCovers?.();
+    s.disposePanelCovers=null;
+    if(dialogOnly && s.el.querySelector('.wl-base')) {
+      const board=s.el.querySelector('.wl-board');
+      board.querySelector('.wl-base').inert=!!s.panel;
+      board.querySelector(':scope > .wl-shade,:scope > .wl-status').outerHTML=s.panel?panel(s):'<p class="wl-status" role="alert"></p>';
+      s.disposeReader=s.attachments=null;
+      mountPanel(s);
+      return;
+    }
     s.disposeCovers?.();
     s.disposeReader=s.disposeCovers=s.attachments=null;
+    if(standalone && s.el.hidden) {
+      s.el.replaceChildren();
+      return;
+    }
     const picks = visible(s);
     if (s.panel && s.panel.key!==undefined && !get(s.panel.key)) s.panel=null;
     s.el.innerHTML = `<div class="wl-board">
@@ -421,8 +435,12 @@
       </div>${s.panel?panel(s):''}
       ${s.panel?'':'<p class="wl-status" role="alert"></p>'}</div>`;
     s.el.querySelectorAll('button,select').forEach(el=>el.classList.add('cursor-interaction'));
-    if (fileReady && !s.el.hidden) {
-      s.disposeCovers=library.covers(s.el);
+    if (fileReady && !s.el.hidden) s.disposeCovers=library.covers(s.el.querySelector('.wl-base'));
+    mountPanel(s);
+  }
+  function mountPanel(s) {
+    if (fileReady && s.panel && !s.el.hidden) {
+      s.disposePanelCovers=library.covers(s.el.querySelector('.wl-dialog'));
       const item=get(s.panel?.key);
       if (s.panel?.mode==='edit' && s.el.querySelector('.wl-attachments')) s.attachments=library.attach(s.el.querySelector('.wl-dialog .wl-form'),item);
       if (s.panel?.mode==='read') s.disposeReader=reader.mount(s.el.querySelector('.wl-reader'),item);
@@ -433,7 +451,7 @@
   }
   function renderAll() {
     if (standalone) showLocal();
-    screens.forEach(refresh);
+    screens.forEach(s=>refresh(s));
   }
   const motionAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
   function glide(s,action,direction=0,previousMark) {
@@ -460,7 +478,7 @@
       enter(s.el.querySelector('.wl-spot'),direction*14,6);
     if(!['section','home','page','filter','order','search','clear-search'].includes(action)) return;
     const groups=s.el.querySelectorAll('.wl-results :is(.wl-category-head,.wl-tile,.wl-category-add,.wl-empty,.wl-pager)');
-    groups.forEach((node,i)=>enter(node,direction*22,direction?0:12,Math.min(i,6)*26));
+    Array.from(groups).slice(0,14).forEach((node,i)=>enter(node,direction*14,direction?0:10,Math.min(i,5)*22));
   }
   // Keep the outgoing dialog or design visible while the new view is rendered.
   function crossfade(s,render) {
@@ -477,17 +495,12 @@
       if(s.transition===transition) html.classList.remove('wl-switching');
     });
   }
-  function update(s, all=false, focus='') {
+  function update(s, all=false, focus='',dialogOnly=false) {
     if (all) renderAll();
-    else refresh(s);
+    else refresh(s,dialogOnly);
     const target = s.panel ? (s.el.querySelector('input[name=title]') || s.el.querySelector('.wl-x')) :
       (focus && s.el.querySelector(focus)) || s.el.querySelector('[data-do="section"][aria-pressed="true"]');
     target?.focus({preventScroll:true});
-    if (standalone && s.panel) {
-      const box = s.el.querySelector('.wl-dialog');
-      const bounds = box.getBoundingClientRect();
-      if (bounds.top<0 || bounds.bottom>innerHeight) box.scrollIntoView({block:'center'});
-    }
   }
   function reset(s) {
     s.query='';s.searching=false;
@@ -660,11 +673,11 @@
       }
       case 'close':
         focus=s.panel.source;
-        crossfade(s,()=>{s.panel=null;update(s,false,focus);});
+        crossfade(s,()=>{s.panel=null;update(s,false,focus,true);});
         return;
       default: return;
     }
-    update(s,false,focus);
+    update(s,false,focus,!!s.panel);
     glide(s,action,direction,previousMark);
   }
   function savePick(s) {
