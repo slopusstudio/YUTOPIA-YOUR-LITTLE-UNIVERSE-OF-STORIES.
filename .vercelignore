@@ -14,6 +14,7 @@ api/*
 !assets/
 assets/*
 !assets/rooftops.webp
+!assets/bunny.svg
 !assets/night.webp
 !assets/*.woff2
 !assets/*-LICENSE.txt

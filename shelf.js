@@ -237,7 +237,7 @@
         <span class="wl-tagline">LITTLE UNIVERSE OF STORIES.</span>
       </div>
       <nav class="wl-nav" aria-label="Collection">${(standalone?[0,3,1,2]:[0,1,2]).map(i =>
-        `<button data-do="section" data-id="${i}" aria-pressed="${i===s.section}">${navLabels(s)[i]}</button>`).join('')}</nav>
+        `<button data-do="section" data-id="${i}" aria-pressed="${i===s.section}">${navLabels(s)[i]}${i===s.section?'<span class="wl-indicator" aria-hidden="true"></span>':''}</button>`).join('')}</nav>
       <div class="wl-actions">${selector}<button data-do="add" aria-label="Add a pick" class="wl-btn wl-main">${icon(fileReady?'upload':'plus')}<span>Add a pick</span></button>
       <div class="wl-identity"><button data-do="profiles" aria-label="Switch profile, ${esc(profiles[active])}">${avatar(active)}<span>${esc(profiles[active])}</span></button>
       <button data-do="new-profile" aria-label="Add profile" title="Add profile">${icon('plus')}</button></div></div>
@@ -432,13 +432,27 @@
     screens.forEach(refresh);
   }
   const motionAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function glide(s,action,direction=0) {
+  function glide(s,action,direction=0,previousMark) {
     if(!motionAllowed() || !s.el.animate) return;
     const enter=(node,x,y,delay=0)=>node?.animate(
       [{opacity:0,translate:x+'px '+y+'px'},{opacity:1,translate:'0 0'}],
       {duration:480,delay,fill:'backwards',easing:'cubic-bezier(.2,.74,.24,1)'});
     if(action==='search') enter(s.el.querySelector('.wl-search'),0,-8);
-    if(action==='shuffle'||action==='section'||action==='filter')
+    if(previousMark) {
+      const mark=s.el.querySelector('.wl-indicator');
+      const next=mark.getBoundingClientRect();
+      const dx=previousMark.left+previousMark.width/2-next.left-next.width/2;
+      const timing={duration:560,easing:'cubic-bezier(.22,.75,.2,1)'};
+      if(next.width) mark.animate([
+        {translate:dx+'px 0',scale:(previousMark.width/next.width)+' 1'},
+        {translate:'0 0',scale:'1 1'}
+      ],timing);
+      s.el.querySelector('.wl-sunset,.wl-film,.wl-scribble')?.animate([
+        {opacity:.78,translate:direction*7+'px 0'},{opacity:1,translate:'0 0'}
+      ],timing);
+      s.el.querySelector('.wl-tools').animate([{opacity:.58},{opacity:1}],timing);
+    }
+    if(action==='shuffle'||action==='filter')
       enter(s.el.querySelector('.wl-spot'),direction*14,6);
     if(!['section','home','page','filter','order','search','clear-search'].includes(action)) return;
     const groups=s.el.querySelectorAll('.wl-results :is(.wl-category-head,.wl-tile,.wl-category-add,.wl-empty,.wl-pager)');
@@ -479,6 +493,8 @@
   function handle(s,button) {
     if (busy) return;
     const {do:action, id} = button.dataset;
+    const previousMark=action==='section'&&Number(id)!==s.section&&motionAllowed()
+      ?s.el.querySelector('.wl-indicator')?.getBoundingClientRect():null;
     const direction=action==='page'?Number(id):action==='filter'?Math.sign(kinds.indexOf(id)-kinds.indexOf(s.filter)):
       action==='section'?Math.sign([0,3,1,2].indexOf(Number(id))-[0,3,1,2].indexOf(s.section)):0;
     const item = get(id ?? s.panel?.key);
@@ -645,7 +661,7 @@
       default: return;
     }
     update(s,false,focus);
-    glide(s,action,direction);
+    glide(s,action,direction,previousMark);
   }
   function savePick(s) {
     const titleInput=s.el.querySelector('[name="title"]');

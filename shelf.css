@@ -60,8 +60,8 @@
 .wl .wl-nav {gap:3cqw;font-size:.95em;font-weight:600;white-space:nowrap}
 .wl-nav button {position:relative;padding:10px 0}
 .wl-nav button[aria-pressed=true],.wl-nav button:hover,.wl-tabs button:hover {color:var(--wl-tone)}
-.wl-nav button[aria-pressed=true]::after {
-  content:"";position:absolute;bottom:1px;left:5%;width:90%;height:5px;
+.wl-nav .wl-indicator {
+  pointer-events:none;position:absolute;bottom:1px;left:5%;width:90%;height:5px;
   border-top:2px solid var(--wl-tone);border-radius:50% 55% 0 0;transform:rotate(-2deg)
 }
 .wl-actions {justify-content:flex-end;gap:.75em}
@@ -157,7 +157,7 @@
 .wl-night .wl-logo {font-family:var(--wl-sans);font-weight:800;color:#fff}
 .wl-night .wl-logo .wl-icon {color:var(--wl-tone)}
 .wl-night .wl-nav {color:#d1d1e0}
-.wl-night .wl-nav button[aria-pressed=true]::after {left:calc(50% - 3px);width:6px;height:6px;background:var(--wl-tone);border:0;border-radius:50%}
+.wl-night .wl-nav .wl-indicator {left:calc(50% - 3px);width:6px;height:6px;background:var(--wl-tone);border:0;border-radius:50%}
 .wl-night .wl-btn {border-radius:9px;font-weight:700}
 .wl-night .wl-header .wl-btn {background:#19192d82;border:1px solid #ffffff5c;color:#fff;backdrop-filter:blur(8px)}
 .wl-film {
@@ -318,7 +318,7 @@
   .wl-header .wl-logo {font-size:clamp(23px,5cqw,30px)}
   .wl .wl-nav {grid-row:2;grid-column:1/-1;justify-content:space-around;align-self:start}
   .wl-nav button {padding:4px 8px 10px}
-  .wl-nav button[aria-pressed=true]::after {left:16%;width:68%;bottom:3px}
+  .wl-nav .wl-indicator {left:16%;width:68%;bottom:3px}
   .wl .wl-btn {font-size:13px;min-height:37px;padding:.52em 1.05em}
   .wl-actions {gap:6px}
   .wl .wl-design {width:32px}
