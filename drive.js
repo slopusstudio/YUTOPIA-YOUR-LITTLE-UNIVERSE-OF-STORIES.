@@ -16,6 +16,9 @@ const drive = (() => {
   }
   const valid = id => typeof id === 'string' && /^[A-Za-z0-9_-]{10,160}$/.test(id);
   let token, expires, folder;
+  window.addEventListener('hashchange',()=>{
+    if(new URLSearchParams(location.hash.slice(1)).get('upload')) location.reload();
+  });
   let ticket=new URLSearchParams(location.hash.slice(1)).get('upload');
   if(ticket) {
     try { sessionStorage.setItem('yutopia.invite',ticket); } catch {}
@@ -23,6 +26,7 @@ const drive = (() => {
   } else {
     try { ticket=sessionStorage.getItem('yutopia.invite'); } catch {}
   }
+  if(location.pathname.replace(/\/$/,'')==='/admin') ticket=null;
   const guest=()=>!!ticket;
   const connected = () => guest() || (!!token && Date.now() < expires);
   function disconnect() {

@@ -4,6 +4,8 @@
   "installCommand": "",
   "buildCommand": "node build.mjs",
   "outputDirectory": "dist",
+  "trailingSlash": false,
+  "rewrites": [{ "source": "/admin", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

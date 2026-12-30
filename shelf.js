@@ -16,6 +16,8 @@
   let fileReady = false;
   let busy = false;
   const online = location.protocol !== 'file:' && location.hostname.endsWith('vercel.app');
+  const admin=online && location.pathname.replace(/\/$/,'')==='/admin';
+  if(admin) document.title='Owner · YUTOPIA';
   const valid = x => x && Number.isSafeInteger(x.key) && x.key >= 0 &&
     formats.includes(x.kind) && typeof x.title === 'string' && typeof x.note === 'string';
   function restore(state) {
@@ -172,6 +174,18 @@
     </header>`;
   }
   function hero(s, picks) {
+    if(admin) return `<section class="wl-owner wl-form" aria-label="Owner controls">
+      <h1>Manage uploads</h1>
+      <p>Connect the owner's Google account to send movies and books to YUTOPIA Media.</p>
+      <div class="wl-line">
+        <button type="button" data-do="drive" class="wl-btn wl-soft">${drive.connected()?'Disconnect Google Drive':'Connect Google Drive'}</button>
+        <button type="button" data-do="invite" class="wl-btn wl-main" ${drive.connected()?'':'hidden'}>Create private upload link</button>
+        <a class="wl-text" href="/">View shelf</a>
+      </div>
+      <input aria-label="Private upload link" readonly hidden name="inviteLink">
+      <p class="wl-local">Anyone with the link can upload without signing in. Viewing private files requires separate Drive access.</p>
+      <p class="wl-owner-message" role="status"></p>
+    </section>`;
     const surprise = shelf.length ? `<button class="wl-btn wl-main" data-do="surprise" ${!candidates(s).length?'disabled':''}>${icon('dice')}Surprise me</button>` : '';
     if (s.i === 0) return `<div class="wl-sunset">
       <div class="wl-intro"><h1>For you, <em>always.${swash}</em> ${doodle}</h1>
@@ -235,18 +249,14 @@
   function editor(s,x) {
     return `<div class="wl-form">
       <h2 id="wl-dialog-${s.i}">${x?'Edit pick':'Add a pick'}</h2>
-      ${fileReady?library.controls(icon):standalone?'<p role="alert">File storage is unavailable. Allow site storage to attach a movie or book.</p>':''}
+      ${online&&!drive.connected()?`<p class="wl-local">${admin?'Connect Drive above the shelf first':'Open your private upload link'} to attach a movie or book.</p>`:fileReady?library.controls(icon):standalone?'<p role="alert">File storage is unavailable. Allow site storage to attach a movie or book.</p>':''}
       <div class="wl-fields">
         <label>Title<input name="title" required maxlength="80" value="${esc(x?.title||'')}" placeholder="Movie, series or book title"></label>
         <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
-      ${fileReady && online?`<div class="wl-line">
-        <button type="button" data-do="drive" class="wl-btn wl-soft">${drive.guest()?'Disconnect upload invite':drive.connected()?'Disconnect Google Drive':'Connect Google Drive'}</button>
-        <button type="button" data-do="invite" class="wl-text" ${drive.connected()&&!drive.guest()?'':'hidden'}>Create private upload link</button>
-        <input aria-label="Private upload link" readonly hidden name="inviteLink"></div>
-        <p class="wl-local">Drive uploads go to YUTOPIA Media. Share that folder with viewers. Titles, notes and file references are public on this shelf. Covers stay local.</p>
-        ${x?.driveId?'<button type="button" class="wl-text" data-do="unlink">Unlink Drive file on save</button>':''}`:
+      ${online?`<p class="wl-local">Titles, notes and file references are public. Covers stay on this device.</p>
+        ${admin&&drive.connected()&&x?.driveId?'<button type="button" class="wl-text" data-do="unlink">Unlink Drive file on save</button>':''}`:
         fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
       <p class="wl-status" role="alert"></p>
       <div class="wl-line">${x?'<button type="button" data-do="remove" class="wl-text">Remove pick</button>':''}
@@ -304,7 +314,7 @@
     if (fileReady && !s.el.hidden) {
       s.disposeCovers=library.covers(s.el);
       const item=get(s.panel?.key);
-      if (s.panel?.mode==='edit') s.attachments=library.attach(s.el.querySelector('.wl-form'),item);
+      if (s.panel?.mode==='edit' && s.el.querySelector('.wl-attachments')) s.attachments=library.attach(s.el.querySelector('.wl-dialog .wl-form'),item);
       if (s.panel?.mode==='read') s.disposeReader=reader.mount(s.el.querySelector('.wl-reader'),item);
     }
   }
@@ -343,7 +353,8 @@
         button.textContent=s.panel.unlink?'File will be unlinked · Undo':'Unlink Drive file on save';
         return;
       case 'invite': {
-        const status=s.el.querySelector('.wl-status');
+        if(!admin) return;
+        const status=s.el.querySelector('.wl-owner-message');
         button.disabled=true;
         drive.invite().then(link=>{
           const field=s.el.querySelector('[name=inviteLink]');
@@ -355,7 +366,8 @@
         return;
       }
       case 'drive': {
-        const status=s.el.querySelector('.wl-status');
+        if(!admin) return;
+        const status=s.el.querySelector('.wl-owner-message');
         const field=s.el.querySelector('[name=inviteLink]');
         field.hidden=true;
         field.value='';
@@ -365,7 +377,7 @@
         task.then(()=>{
           s.el.querySelector('[data-do=invite]').hidden=!drive.connected();
           button.textContent=drive.connected()?'Disconnect Google Drive':'Connect Google Drive';
-          status.textContent=drive.connected()?'Connected. Choose a file and save your pick.':'Disconnected.';
+          status.textContent=drive.connected()?'Connected. Create a link or use Add a pick to upload.':'Disconnected.';
         }).catch(err=>{status.textContent=err.message;}).finally(()=>{button.disabled=false;});
         return;
       }

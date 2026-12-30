@@ -97,3 +97,8 @@
   .wl .wl-local {font-size:12px}
   .wl-reader-footer {flex-wrap:wrap}
 }
+.wl .wl-owner {margin:1em 0;padding:clamp(18px,4vw,42px);background:rgba(150,125,110,.1);border-radius:18px;gap:14px}
+.wl .wl-owner :is(h1,p) {margin:0}
+.wl .wl-owner h1 {font-size:clamp(26px,4vw,44px)}
+.wl .wl-owner .wl-main {margin-left:0}
+.wl .wl-owner .wl-owner-message:empty {display:none}
