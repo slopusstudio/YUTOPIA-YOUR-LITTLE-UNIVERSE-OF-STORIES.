@@ -251,7 +251,7 @@
         <button type="button" data-do="copy-config" class="wl-btn wl-main">Copy configuration</button>
         <input aria-label="Encrypted Vercel setting" type="text" autocomplete="off" spellcheck="false" readonly hidden name="inviteLink" style="-webkit-text-security:disc;color:transparent">
       </div>
-      <p class="wl-local">Once enabled, anyone visiting the homepage can use your Drive storage. Disconnecting here only signs you out. Revoke YUTOPIA in Google to stop uploads. Viewing files requires Drive access.</p>
+      <p class="wl-local">Once enabled, anyone visiting the homepage can use your Drive storage and view uploads. Disconnecting here only signs you out. Revoke YUTOPIA in Google to stop uploads.</p>
       <p class="wl-owner-message" role="status"></p>
     </section>`;
     const surprise = shelf.length ? `<button class="wl-btn wl-main" data-do="surprise" ${!candidates(s).length?'disabled':''}>${icon('dice')}Surprise me</button>` : '';
@@ -323,7 +323,7 @@
         <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
-      ${online?`<p class="wl-local">Files go to the owner’s Drive. Titles, notes and file references are public. Covers stay on this device.</p>
+      ${online?`<p class="wl-local">Anyone with the link can view or download your file. Only upload files you can share publicly. Titles and notes are public. Covers stay on this device.</p>
         ${admin&&drive.connected()&&x?.driveId?'<button type="button" class="wl-text" data-do="unlink">Unlink Drive file on save</button>':''}`:
         fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
       <p class="wl-status" role="alert"></p>
@@ -363,7 +363,7 @@
         </button>
       </div>
       <div class="wl-display"><iframe title="${esc(x.title)}" src="https://drive.google.com/file/d/${x.driveId}/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
-      <div class="wl-reader-footer"><span>${book?'Private book':'Private video'}? Use an account with viewing access.</span>
+      <div class="wl-reader-footer"><span>${book?'Reading room':'Movie night'} · YUTOPIA</span>
       <button class="wl-text" data-do="retry">Reload</button></div>
     </div>`;
   }
@@ -619,7 +619,11 @@
       if (!file) throw new Error('Please choose the file again.');
       if (s.panel.sent?.file!==file) {
         status.textContent='Starting Drive upload…';
-        s.panel.sent={file,id:await drive.upload(file,entry.file.name,status)};
+        s.panel.sent={file,...await drive.upload(file,entry.file.name,status)};
+      }
+      if(!s.panel.sent.shared){
+        status.textContent='Enabling viewer access…';
+        await drive.share(s.panel.sent);
       }
       entry.driveId=s.panel.sent.id;
       delete entry.file;

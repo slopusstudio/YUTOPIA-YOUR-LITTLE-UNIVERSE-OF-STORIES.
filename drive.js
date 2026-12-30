@@ -97,10 +97,16 @@ const drive = (() => {
       {'X-Upload-Content-Type':blob.type,'X-Upload-Content-Length':String(blob.size)});
     return session.headers.get('Location');
   }
+  async function share(sent) {
+    if(sent.uploadKey) await inviteApi({shareId:sent.id,uploadKey:sent.uploadKey});
+    else await request(api+'/'+sent.id+'/permissions','POST',{type:'anyone',role:'reader',allowFileDiscovery:false});
+    sent.shared=true;
+  }
   async function upload(blob,name,status) {
-    const url=connected()?await ownerSession(blob,name):(await inviteApi({name,type:blob.type,size:blob.size})).url;
+    const uploadKey=connected()?null:crypto.randomUUID();
+    const url=!uploadKey?await ownerSession(blob,name):(await inviteApi({name,type:blob.type,size:blob.size,uploadKey})).url;
     if (!url || new URL(url).origin!=='https://www.googleapis.com') throw new Error('Drive could not start the upload.');
-    return new Promise((resolve,reject)=>{
+    const id=await new Promise((resolve,reject)=>{
       const xhr=new XMLHttpRequest();
       xhr.open('PUT',url);
       xhr.responseType='json';
@@ -112,6 +118,7 @@ const drive = (() => {
       };
       xhr.send(blob);
     });
+    return {id,uploadKey};
   }
   // The existing shelf endpoint round-trips notes. Store only a private file reference.
   const marker=/(?:^|\n)\[YUTOPIA Drive:([A-Za-z0-9_-]{10,160})\]$/;
@@ -130,5 +137,5 @@ const drive = (() => {
     if(!valid(driveId)) return {title,note};
     return {title,note:note+'\n[YUTOPIA Drive:'+driveId+']'};
   }
-  return {connect,disconnect,connected,invite,upload,pack,unpack,valid};
+  return {connect,disconnect,connected,invite,upload,share,pack,unpack,valid};
 })();

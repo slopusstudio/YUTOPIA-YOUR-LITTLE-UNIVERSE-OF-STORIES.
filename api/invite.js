@@ -47,7 +47,7 @@ module.exports = async (req,res)=>{
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-yutopia']!=='upload')
     return fail(403,'Use the YUTOPIA site.');
   if(!client_secret) return fail(503,'Invites need GOOGLE_CLIENT_SECRET in Vercel. Owner uploads still work.');
-  const {code,name,type,size,folder,status}=req.body||{};
+  const {code,name,type,size,folder,status,shareId,uploadKey}=req.body||{};
   try {
     if(code) {
       const tokens=await exchange({code,grant_type:'authorization_code',redirect_uri:origin});
@@ -70,13 +70,34 @@ module.exports = async (req,res)=>{
     if(!ticket) return fail(503,'The owner needs to enable homepage uploads in Admin.');
     const invite=open(ticket);
     const formats={mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime',pdf:'application/pdf',txt:'text/plain',epub:'application/epub+zip'};
+    const keyed=typeof uploadKey==='string' && /^[a-f0-9-]{36}$/.test(uploadKey);
+    if(shareId) {
+      if(typeof shareId!=='string'||!/^[-\w]{10,160}$/.test(shareId)) return fail(400,'Invalid upload.');
+      const legacy=crypto.createHash('sha256').update(shareId).digest('hex')==='c104202e06c5606a7c42cf60c32c2d2cc36280efa20f283e91c0d4cb48e3d72f';
+      if(!keyed&&!legacy) return fail(403,'Missing upload key.');
+      const tokens=await exchange({grant_type:'refresh_token',refresh_token:invite.refresh});
+      const headers={Authorization:'Bearer '+tokens.access_token};
+      const fileUrl='https://www.googleapis.com/drive/v3/files/'+shareId;
+      const file=await fetch(fileUrl+'?fields=ownedByMe,parents,trashed,mimeType,appProperties,permissions(type,role)',{headers});
+      const info=await file.json();
+      if(!file.ok||!info.ownedByMe||info.trashed||!info.parents?.includes(invite.folder)||
+         !Object.values(formats).includes(info.mimeType)||info.appProperties?.yutopiaMedia!=='1'||
+         (!legacy&&info.appProperties.uploadKey!==uploadKey)) return fail(403,'Upload could not be verified.');
+      const permission=info.permissions?.find(p=>p.type==='anyone');
+      if(permission) return permission.role==='reader'?res.json({shared:true}):fail(409,'Check the existing Drive permissions.');
+      const shared=await fetch(fileUrl+'/permissions?fields=type,role',{method:'POST',
+        headers:{...headers,'Content-Type':'application/json'},
+        body:JSON.stringify({type:'anyone',role:'reader',allowFileDiscovery:false})});
+      if(!shared.ok) return fail(502,'Upload saved. Google could not enable viewing. Retry Save.');
+      return res.json({shared:true});
+    }
     if(typeof name!=='string'||name.length>255||!name.includes('.')||!type||formats[name.split('.').pop().toLowerCase()]!==type||
        !Number.isSafeInteger(size)||size<1) return fail(400,'Choose a supported video or book.');
     const tokens=await exchange({grant_type:'refresh_token',refresh_token:invite.refresh});
     const session=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{
       method:'POST',headers:{Authorization:'Bearer '+tokens.access_token,Origin:origin,
         'Content-Type':'application/json','X-Upload-Content-Type':type,'X-Upload-Content-Length':String(size)},
-      body:JSON.stringify({name,parents:[invite.folder],appProperties:{yutopiaMedia:'1'}})
+      body:JSON.stringify({name,parents:[invite.folder],appProperties:{yutopiaMedia:'1',uploadKey:keyed?uploadKey:undefined}})
     });
     if(!session.ok) return fail(502,'Drive could not start the upload. Check the folder and storage space.');
     return res.json({url:session.headers.get('location')});
