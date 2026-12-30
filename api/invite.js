@@ -73,8 +73,7 @@ module.exports = async (req,res)=>{
     const keyed=typeof uploadKey==='string' && /^[a-f0-9-]{36}$/.test(uploadKey);
     if(shareId) {
       if(typeof shareId!=='string'||!/^[-\w]{10,160}$/.test(shareId)) return fail(400,'Invalid upload.');
-      const legacy=crypto.createHash('sha256').update(shareId).digest('hex')==='c104202e06c5606a7c42cf60c32c2d2cc36280efa20f283e91c0d4cb48e3d72f';
-      if(!keyed&&!legacy) return fail(403,'Missing upload key.');
+      if(!keyed) return fail(403,'Missing upload key.');
       const tokens=await exchange({grant_type:'refresh_token',refresh_token:invite.refresh});
       const headers={Authorization:'Bearer '+tokens.access_token};
       const fileUrl='https://www.googleapis.com/drive/v3/files/'+shareId;
@@ -82,7 +81,7 @@ module.exports = async (req,res)=>{
       const info=await file.json();
       if(!file.ok||!info.ownedByMe||info.trashed||!info.parents?.includes(invite.folder)||
          !Object.values(formats).includes(info.mimeType)||info.appProperties?.yutopiaMedia!=='1'||
-         (!legacy&&info.appProperties.uploadKey!==uploadKey)) return fail(403,'Upload could not be verified.');
+         info.appProperties.uploadKey!==uploadKey) return fail(403,'Upload could not be verified.');
       const permission=info.permissions?.find(p=>p.type==='anyone');
       if(permission) return permission.role==='reader'?res.json({shared:true}):fail(409,'Check the existing Drive permissions.');
       const shared=await fetch(fileUrl+'/permissions?fields=type,role',{method:'POST',
