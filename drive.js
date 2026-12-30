@@ -16,21 +16,10 @@ const drive = (() => {
   }
   const valid = id => typeof id === 'string' && /^[A-Za-z0-9_-]{10,160}$/.test(id);
   let token, expires, folder;
-  window.addEventListener('hashchange',()=>{
-    if(new URLSearchParams(location.hash.slice(1)).get('upload')) location.reload();
-  });
-  let ticket=new URLSearchParams(location.hash.slice(1)).get('upload');
-  if(ticket) {
-    try { sessionStorage.setItem('yutopia.invite',ticket); } catch {}
-    history.replaceState(null,'',location.pathname+location.search);
-  } else {
-    try { ticket=sessionStorage.getItem('yutopia.invite'); } catch {}
-  }
-  if(location.pathname.replace(/\/$/,'')==='/admin') ticket=null;
-  const guest=()=>!!ticket;
-  const connected = () => guest() || (!!token && Date.now() < expires);
+  if(location.hash.startsWith('#upload=')) history.replaceState(null,'',location.pathname+location.search);
+  const connected = () => !!token && Date.now() < expires;
   function disconnect() {
-    ticket = token = folder = null;
+    token = folder = null;
     try { sessionStorage.removeItem('yutopia.invite'); } catch {}
   }
   function connect() {
@@ -91,16 +80,15 @@ const drive = (() => {
     return result;
   }
   async function invite() {
-    if(!connected()||guest()) throw new Error('Reconnect as the Drive owner first.');
+    if(!connected()) throw new Error('Reconnect as the Drive owner first.');
     const code=await new Promise((resolve,reject)=>{
-      const fail=()=>reject(new Error('Google did not authorize the invite.'));
+      const fail=()=>reject(new Error('Google did not authorize uploads.'));
       window.google.accounts.oauth2.initCodeClient({
         client_id,scope,include_granted_scopes:false,ux_mode:'popup',select_account:true,
         callback:r=>r.code?resolve(r.code):fail(),error_callback:fail
       }).requestCode();
     });
-    const result=await inviteApi({code,folder:await destination()});
-    return location.origin+'/#upload='+result.ticket;
+    return inviteApi({code,folder:await destination()});
   }
   async function ownerSession(blob,name) {
     const parent=await destination();
@@ -110,7 +98,7 @@ const drive = (() => {
     return session.headers.get('Location');
   }
   async function upload(blob,name,status) {
-    const url=guest()?(await inviteApi({ticket,name,type:blob.type,size:blob.size})).url:await ownerSession(blob,name);
+    const url=connected()?await ownerSession(blob,name):(await inviteApi({name,type:blob.type,size:blob.size})).url;
     if (!url || new URL(url).origin!=='https://www.googleapis.com') throw new Error('Drive could not start the upload.');
     return new Promise((resolve,reject)=>{
       const xhr=new XMLHttpRequest();
@@ -134,5 +122,5 @@ const drive = (() => {
   function pack(item) {
     return item.note+(valid(item.driveId)?'\n[YUTOPIA Drive:'+item.driveId+']':'');
   }
-  return {connect,disconnect,connected,guest,invite,upload,pack,unpack,valid};
+  return {connect,disconnect,connected,invite,upload,pack,unpack,valid};
 })();

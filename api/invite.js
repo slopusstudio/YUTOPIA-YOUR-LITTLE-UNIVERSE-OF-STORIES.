@@ -23,13 +23,31 @@ async function exchange(params) {
   if (!res.ok) throw Error();
   return res.json();
 }
+// Private configuration table, separate from the publicly readable shelf.
+async function config(value) {
+  const auth=process.env.CLOUDFLARE_API_TOKEN;
+  if(!auth) return null;
+  const url='https://api.cloudflare.com/client/v4/accounts/1959a0e8669e4c09922a21742d7bf5aa/d1/database/6aae19db-ee1a-4304-8a46-59a9518c17e9/query';
+  async function query(sql,params=[]) {
+    const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},body:JSON.stringify({sql,params})});
+    const data=await r.json();
+    if(!r.ok||!data.success||!data.result?.[0]?.success) throw Error();
+    return data.result[0].results;
+  }
+  if(value) {
+    await query('CREATE TABLE IF NOT EXISTS yutopia_upload_config (id INTEGER PRIMARY KEY, sealed TEXT NOT NULL)');
+    await query('INSERT OR REPLACE INTO yutopia_upload_config (id,sealed) VALUES (1,?)',[value]);
+    return value;
+  }
+  return (await query('SELECT sealed FROM yutopia_upload_config WHERE id=1'))[0]?.sealed;
+}
 module.exports = async (req,res)=>{
   res.setHeader('Cache-Control','no-store');
   const fail=(code,error)=>res.status(code).json({error});
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-yutopia']!=='upload')
     return fail(403,'Use the YUTOPIA site.');
   if(!client_secret) return fail(503,'Invites need GOOGLE_CLIENT_SECRET in Vercel. Owner uploads still work.');
-  const {code,ticket,name,type,size,folder}=req.body||{};
+  const {code,name,type,size,folder,status}=req.body||{};
   try {
     if(code) {
       const tokens=await exchange({code,grant_type:'authorization_code',redirect_uri:origin});
@@ -43,9 +61,13 @@ module.exports = async (req,res)=>{
       const dir=await fetch('https://www.googleapis.com/drive/v3/files/'+folder+'?fields=ownedByMe,appProperties,trashed,mimeType',{headers});
       const info=await dir.json();
       if(!info.ownedByMe||info.trashed||info.mimeType!=='application/vnd.google-apps.folder'||info.appProperties?.yutopiaFolder!=='1') throw Error();
-      return res.json({ticket:seal({refresh:tokens.refresh_token,folder})});
+      const sealed=seal({refresh:tokens.refresh_token,folder});
+      const saved=await config(sealed).catch(()=>null);
+      return res.json(saved?{enabled:true}:{setup:sealed});
     }
-    if(!ticket||typeof ticket!=='string'||ticket.length>4096) throw Error();
+    const ticket=await config().catch(()=>null)||process.env.YUTOPIA_UPLOAD_CONFIG;
+    if(status) return res.json({configured:!!ticket});
+    if(!ticket) return fail(503,'The owner needs to enable homepage uploads in Admin.');
     const invite=open(ticket);
     const formats={mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime',pdf:'application/pdf',txt:'text/plain',epub:'application/epub+zip'};
     if(typeof name!=='string'||name.length>255||!name.includes('.')||!type||formats[name.split('.').pop().toLowerCase()]!==type||
@@ -59,6 +81,6 @@ module.exports = async (req,res)=>{
     if(!session.ok) return fail(502,'Drive could not start the upload. Check the folder and storage space.');
     return res.json({url:session.headers.get('location')});
   } catch {
-    return fail(403,code?'Could not authorize the owner. Check the Google client settings.':'Invite invalid or expired. Ask for a new link.');
+    return fail(403,code?'Could not authorize the owner. Check the Google client settings.':'The owner needs to renew Drive access in Admin.');
   }
 };
