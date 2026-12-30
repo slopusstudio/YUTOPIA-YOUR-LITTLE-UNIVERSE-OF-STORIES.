@@ -3,6 +3,7 @@
 !vercel.json
 !build.mjs
 !library.js
+!drive.js
 !library.css
 !reader.js
 !shelf.js
