@@ -42,7 +42,7 @@
         let key=Math.max(0,...shelf.map(x=>x.key));
         shelf = rows.map(row => ({
           ...(local.get(String(row.id)) || {key:++key}),
-          apiId:row.id,title:row.title,kind:row.kind,...drive.unpack(row.note || ''),
+          apiId:row.id,kind:row.kind,...drive.unpack(row,local.get(String(row.id))),
           favorite: !!row.favorite, done: !!row.finished
         }));
       } catch {
@@ -61,7 +61,7 @@
     }
     for (const item of next) {
       if (previous.includes(item)) continue;
-      const payload = {title:item.title, kind:item.kind, note:drive.pack(item), favorite:item.favorite, finished:item.done};
+      const payload = {...drive.pack(item),kind:item.kind,favorite:item.favorite,finished:item.done};
       if (item.apiId && oldMap.has(item.apiId)) {
         const response=await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {
           method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
@@ -272,16 +272,18 @@
       <div class="wl-copy">
         <span class="wl-type">${icon(x.kind)}${x.kind}</span>
         <h2 id="wl-dialog-${s.i}">${esc(x.title)}</h2>
-        ${x.note ? `<p class="wl-message">${esc(x.note)}</p>`:''}
+        ${x.kind==='Book'&&!x.file&&!drive.valid(x.driveId)?'<p class="wl-file-info">No book file is linked to this pick.</p>':''}
         ${x.file ? `<div class="wl-file-info">${esc(x.file.name)} · ${library.bytes(x.file.size)}</div>`:''}
         <div class="wl-line">
           ${x.file?`<button data-do="read" class="wl-btn wl-main">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+(x.kind==='Series'?'Play episode':'Play movie')}</button>`:''}
-          ${drive.valid(x.driveId)?`<a class="wl-btn wl-main" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/file/d/${x.driveId}/view">${x.kind==='Book'?'Read':'Watch'} on Drive</a>`:''}
+          ${drive.valid(x.driveId)?`<a class="wl-btn wl-main" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/file/d/${x.driveId}/view">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+'Watch on Drive'}</a>`:''}
+          ${x.kind==='Book'&&!x.file&&!x.driveId&&fileReady?`<button data-do="edit" class="wl-btn wl-main">${icon('upload')}Attach PDF or book</button>`:''}
           <button data-do="done" class="wl-btn ${x.done||x.file||x.driveId?'wl-soft':'wl-main'}" aria-pressed="${!!x.done}">${icon('tick')}${x.done?'Finished':x.kind==='Book'?'Mark as read':'Mark as watched'}</button>
           ${favorite(x)}
         </div>
         <div class="wl-line"><button class="wl-text" data-do="edit">${icon('pen')}Edit pick</button>
         ${s.panel.random && candidates(s,x.key).length?`<button class="wl-text" data-do="again">${icon('dice')}Pick again</button>`:''}</div>
+        ${x.note ? `<p class="wl-message">${esc(x.note)}</p>`:''}
       </div></div>`;
   }
   function panel(s) {

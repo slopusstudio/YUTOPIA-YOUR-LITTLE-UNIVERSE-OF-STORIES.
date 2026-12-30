@@ -115,12 +115,25 @@ const drive = (() => {
   }
   // The existing shelf endpoint round-trips notes. Store only a private file reference.
   const marker=/(?:^|\n)\[YUTOPIA Drive:([A-Za-z0-9_-]{10,160})\]$/;
-  function unpack(note) {
+  const titleMarker=/ \[D:([A-Za-z0-9_-]{10,160})\]$/;
+  function unpack(row,local) {
+    const note=row.note||'';
     const match=note.match(marker);
-    return {note:note.replace(marker,''),driveId:match?.[1]};
+    const short=row.title.match(titleMarker);
+    const restored=note.length===320 && valid(local?.driveId) && local.note===note && local.title===row.title;
+    const urlId=row.file_url?.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{10,160})(?:\/|$)/)?.[1];
+    return {title:row.title.replace(titleMarker,''),note:note.replace(marker,''),
+      driveId:match?.[1]||short?.[1]||urlId||(restored?local.driveId:undefined)};
   }
   function pack(item) {
-    return item.note+(valid(item.driveId)?'\n[YUTOPIA Drive:'+item.driveId+']':'');
+    const {title,note,driveId}=item;
+    if(!valid(driveId)) return {title,note};
+    // The deployed Worker caps notes at 320 and titles at 80 characters.
+    const withLink=note+'\n[YUTOPIA Drive:'+driveId+']';
+    if(withLink.length<=320) return {title,note:withLink};
+    const withId=title+' [D:'+driveId+']';
+    if(withId.length<=80) return {title:withId,note};
+    throw new Error('Shorten the note by '+(withLink.length-320)+' characters to save the file link. Your file is already uploaded.');
   }
   return {connect,disconnect,connected,invite,upload,pack,unpack,valid};
 })();
