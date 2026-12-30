@@ -1,0 +1,16 @@
+*
+!index.html
+!vercel.json
+!build.mjs
+!library.js
+!library.css
+!reader.js
+!shelf.js
+!shelf.css
+!assets/
+assets/*
+!assets/rooftops.webp
+!assets/night.webp
+!assets/*.woff2
+!assets/*-LICENSE.txt
+!assets/zip.min.js

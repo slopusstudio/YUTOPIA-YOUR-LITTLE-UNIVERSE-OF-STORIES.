@@ -1,0 +1,410 @@
+(() => {
+  'use strict';
+  const root = document.getElementById('with-love-preview');
+  const standalone = root.dataset.local === 'true';
+  const storageKey = 'with-love.collection.v1';
+  const version = 2;
+  const formats = ['Movie', 'Series', 'Book'];
+  const kinds = ['All', ...formats];
+  const screens = [...root.querySelectorAll('.wl')].map((el,i) => ({
+    el, i, section: 0, filter: 'All', order: 0, page: 0, feature: 0, panel: null,
+    radius: [10,7,3][i], showNotes: true
+  }));
+  let shelf = [];
+  let selected = 0;
+  let fileReady = false;
+  let busy = false;
+  const valid = x => x && Number.isSafeInteger(x.key) && x.key >= 0 &&
+    formats.includes(x.kind) && typeof x.title === 'string' && typeof x.note === 'string';
+  function restore(state) {
+    if (state?.version !== version || !Array.isArray(state.picks) || !state.picks.every(valid)) return;
+    shelf = state.picks;
+    if (standalone && screens[state.design]) selected = state.design;
+  }
+  async function start() {
+    if (standalone) {
+      let stored,backup;
+      try {
+        stored=await library.load();
+        fileReady=true;
+      } catch { /* Allow notes if browser file storage is disabled. */ }
+      try {backup=JSON.parse(localStorage.getItem(storageKey));} catch { /* Storage disabled. */ }
+      restore(stored || backup);
+    } else restore(window.openai?.widgetState?.privateContent);
+    renderAll();
+  }
+  async function persist(s,{picks=shelf,design=selected,writes={}},success) {
+    if (busy) return;
+    const data={version,picks,design};
+    const status=s.el.querySelector('.wl-status');
+    const target=s.el.querySelector('.wl-dialog') || s.el.querySelector('.wl-base');
+    busy=true;
+    target.inert=true;
+    status.textContent='Saving…';
+    try {
+      if (fileReady) await library.commit(data,writes);
+      else if (standalone) localStorage.setItem(storageKey,JSON.stringify(data));
+      else if (new TextEncoder().encode(JSON.stringify(data)).length < 15000) {
+        window.openai?.setWidgetState?.({modelContent:null,privateContent:data})?.catch(()=>{});
+      }
+    } catch (error) {
+      status.textContent=standalone ? library.errorText(error) : 'Couldn’t save your pick.';
+      const selector=target.querySelector('[data-choose=design]');
+      if (selector) selector.value=selected;
+      return;
+    } finally {
+      target.inert=false;
+      busy=false;
+    }
+    shelf=picks;
+    selected=design;
+    success();
+  }
+
+  const strokes = {
+    upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
+    picture:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/>',
+    play:'<path d="M6 4v16l14-8Z" fill="currentColor"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    heart: '<path d="M20.8 4.9a5.6 5.6 0 0 0-8 .1l-.8.9-.85-.9a5.6 5.6 0 0 0-8 .1c-2.4 2.4-2 6.2.25 8.5L12 22l8.65-8.4c2.3-2.3 2.6-6.2.15-8.7Z"/>',
+    Movie: '<path d="m3 10 18-4-1-4L2 6l1 4v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V10H3ZM6 5.2l3 3.5m3-4.9 3 3.6"/>',
+    Book: '<path d="M12 6c-3-2-7-2-10-1v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/>',
+    Series: '<rect x="2" y="7" width="20" height="14" rx="3"/><path d="m7 2 5 5 5-5"/>',
+    All: '<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/>',
+    shuffle: '<path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.4-1.5 4.7-3.6m4.6-4.8C15.5 7.8 16.8 6 18 6h3m-3-3 3 3-3 3"/>',
+    dice: '<g transform="rotate(-14 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.1M16 16h.1M8 16h.1M16 8h.1M12 12h.1" stroke-width="2.8"/></g>',
+    sort: '<path d="M7 4v16m-4-4 4 4 4-4m6 4V4m-4 4 4-4 4 4"/>',
+    tick: '<path d="m4 12 5 5L20 6"/>',
+    back: '<path d="m14 6-6 6 6 6"/>',
+    next: '<path d="m10 6 6 6-6 6"/>',
+    close: '<path d="m6 6 12 12m0-12L6 18"/>',
+    mail: '<rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/>',
+    pen: '<path d="M4 16 17 3l4 4L8 20l-6 2 2-6ZM14 6l4 4"/>',
+    palette: '<path d="M12 22c-5.8 0-10-4.5-10-10S6 2 12 2s10 4.5 10 9-3.4 4.4-6.9 4.4c-2.1 0-2.3 1.9-1.2 3.3 1.5 1.8-.1 3.3-1.9 3.3Z"/><path stroke-width="3" d="M6.5 12h.01M9 7h.01m5.2-.2h.01m3.3 4h.01"/>',
+    sparkle: '<path fill="currentColor" stroke-width=".8" d="M10 2c1.2 7.4 1.8 8.4 9 10-7.2 1.4-8 2.6-9 10-1-7.4-2.1-8.6-9-10 6.9-1.6 8-2.6 9-10Zm9 0c.4 2.8 1.1 3.7 4 4-2.9.6-3.4 1.2-4 4-.7-2.8-1-3.4-4-4 2.8-.4 3.3-1.2 4-4Z"/>'
+  };
+  const icon = name => `<svg class="wl-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${strokes[name]}</svg>`;
+  const letter = `<svg class="wl-letter" aria-hidden="true" viewBox="0 0 54 46" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-10 27 23)"><rect x="6" y="12" width="40" height="28" rx="3" fill="var(--wl-stamp)"/>
+    <path d="m8 14 18 15 18-15M8 38l13-12m23 12L31 26"/><path fill="currentColor" d="M26 31c-2-2-9-6-7-10 1.5-3 5-2.5 7 .5 2-3 6-3.5 7-.2 1 3-3 7-7 9.7Z"/></g>
+    <path d="m41 6 2-4m2 6 5-3m-2 7h4"/></svg>`;
+  const doodle = `<svg class="wl-sketch" aria-hidden="true" viewBox="0 0 52 46" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 40C10 31 0 14 6 10c5-4 11 5 12 14C25 9 41-1 44 7c4 11-20 27-29 34"/><path d="m41 24 6-2m-8 7 4 2" stroke-width="2.3"/></svg>`;
+  const swash = `<svg class="wl-swash" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 11Q84-5 197 6Q118 3 68 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
+  const esc = v => String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const get = key => shelf.find(x => x.key === Number(key));
+  const label = type => ({All:'All picks', Movie:'Movies', Series:'Series', Book:'Books'})[type];
+  const navLabels = s => [['Our shelf','Discover','Our notes'][s.i], 'Favorites', 'Finished','Uploads'];
+  function visible(s) {
+    const picks = shelf.filter(x => (s.section === 0 || (s.section === 1 ? x.favorite : s.section === 3 ? x.file : x.done)) &&
+      (s.filter === 'All' || x.kind === s.filter));
+    if (s.order === 1) picks.sort((a,b) => a.title.localeCompare(b.title));
+    if (s.order === 2) picks.reverse();
+    return picks;
+  }
+  function candidates(s, last) {
+    return visible(s).filter(x=>x.key!==last && (s.section===2 || !x.done));
+  }
+  function randomPick(s, last) {
+    const choices = candidates(s,last);
+    return choices[Math.floor(Math.random()*choices.length)];
+  }
+  function poster(x) {
+    if (x.cover && fileReady) return `<span class="wl-art wl-custom wl-image" aria-hidden="true">${icon('picture')}<img data-cover="${x.key}" alt=""></span>`;
+    const design = (x.key + formats.indexOf(x.kind)) % 3;
+    return `<span class="wl-art wl-custom tone-${design}" aria-hidden="true">${icon('sparkle')}<b>${esc(x.title)}</b>${icon(x.kind)}</span>`;
+  }
+  function header(s) {
+    const mark = s.i===1 ? icon('sparkle') : letter;
+    const selector = standalone ? `<label class="wl-picker wl-design">${icon('palette')}
+      <select aria-label="Switch design" data-choose="design">${screens.map(v => `<option value="${v.i}" ${v.i===s.i?'selected':''}>${v.el.dataset.variant}</option>`).join('')}</select></label>` : '';
+    return `<header class="wl-header">
+      <div class="wl-logo">
+        <span class="wl-wordmark">${mark}YUTOPIA</span>
+        <span class="wl-divider" aria-hidden="true">|</span>
+        <span class="wl-tagline">LITTLE UNIVERSE OF STORIES.</span>
+      </div>
+      <nav class="wl-nav" aria-label="Collection">${(standalone?[0,3,1,2]:[0,1,2]).map(i =>
+        `<button data-do="section" data-id="${i}" aria-pressed="${i===s.section}">${navLabels(s)[i]}</button>`).join('')}</nav>
+      <div class="wl-actions">${selector}<button data-do="add" class="wl-btn wl-main">${icon(fileReady?'upload':'plus')}Add a pick</button></div>
+    </header>`;
+  }
+  function hero(s, picks) {
+    const surprise = shelf.length ? `<button class="wl-btn wl-main" data-do="surprise" ${!candidates(s).length?'disabled':''}>${icon('dice')}Surprise me</button>` : '';
+    if (s.i === 0) return `<div class="wl-sunset">
+      <div class="wl-intro"><h1>For you, <em>always.${swash}</em> ${doodle}</h1>
+        <p>Movies, books and series that made me think of you.</p>${surprise}
+      </div></div>`;
+    if (s.i === 2) return `<div class="wl-scribble">
+      <h1>Thought of <em>you${swash}</em> ${doodle}</h1>
+      ${surprise}</div>`;
+    const x = picks.find(item=>item.key===s.feature) || picks[0];
+    if (!x) return '<div class="wl-film"></div>';
+    s.feature = x.key;
+    const long = x.title.length>20;
+    return `<div class="wl-film wl-alt-film" aria-live="polite">
+      <div class="wl-spot">
+        <div class="wl-eyebrow">${icon('sparkle')}${s.section===2?'From our archive':'Tonight’s pick'}</div>
+        <h1 class="${long?'wl-long':''}">${esc(x.title)}</h1>
+        <p>${esc(x.note || (x.kind==='Book'?'A story to read together.':'Let’s watch this one together.'))}</p>
+        <div class="wl-line">
+          <button class="wl-btn wl-main" data-do="open" data-id="${x.key}">${icon('mail')}${x.note?'Read my note':'Open pick'}</button>
+          <button class="wl-btn wl-ghost" data-do="shuffle" ${!candidates(s,x.key).length?'disabled':''}>${icon('shuffle')}Shuffle</button>
+        </div>
+      </div><div class="wl-feature-art">${poster(x)}</div>
+    </div>`;
+  }
+  function tools(s) {
+    const tabs = kinds.map(kind=>`<button data-do="filter" data-id="${kind}" aria-pressed="${s.filter===kind}">
+      ${s.i===0 ? icon(kind):''}${kind==='All' && s.i!==0 ? (s.i===1?'All':'All notes') : label(kind)}</button>`).join('');
+    const sort = `<label class="wl-picker wl-sort">${icon('sort')}<span>${['Recently added','Title A–Z','Oldest first'][s.order]}</span>
+      <select data-choose="order" aria-label="Sort collection">${['Recently added','Title A–Z','Oldest first'].map((k,j)=>`<option value="${j}" ${s.order===j?'selected':''}>${k}</option>`).join('')}</select></label>`;
+    return `<div class="wl-tools">${s.i===1?`<h2>${s.section?navLabels(s)[s.section]:'Our collection'}</h2>`:''}
+      <div class="wl-tabs" role="group" aria-label="Type of story">${tabs}</div>${s.i!==1?sort:''}</div>`;
+  }
+  function favorite(x) {
+    return `<button data-do="heart" data-id="${x.key}" class="wl-heart"
+      aria-pressed="${!!x.favorite}" aria-label="Favorite ${esc(x.title)}">${icon('heart')}</button>`;
+  }
+  function tile(x,s) {
+    const caption = `<span class="wl-title">${esc(x.title)}</span>`;
+    const meta = `<span class="wl-type">${icon(x.kind)}${x.kind}${x.done?`<span class="wl-done">${icon('tick')}Finished</span>`:''}</span>`;
+    const note = s.showNotes && x.note ? `<span class="wl-hand">${esc(x.note)}</span>` : '';
+    return `<article class="wl-tile"><button class="wl-open" data-do="open" data-id="${x.key}" aria-label="Open ${esc(x.title)}">
+      <span class="wl-framed">${poster(x)}${x.file?`<span class="wl-badge">${icon(x.kind==='Book'?'Book':'play')}</span>`:''}</span>
+      <span class="wl-caption">${s.i===2 ? meta+caption+note : caption+meta}</span>
+    </button>${favorite(x)}</article>`;
+  }
+  function collection(s,picks) {
+    const count = Math.ceil(picks.length/6);
+    s.page = Math.max(0,Math.min(s.page,count-1));
+    const rows = picks.slice(s.page*6,s.page*6+6);
+    if (!rows.length) {
+      if (s.section===3 && s.filter==='All') return `<div class="wl-empty"><p>Bring your own stories.</p><button class="wl-btn wl-main" data-do="add">${icon('upload')}Upload a movie or book</button></div>`;
+      const message = s.filter!=='All' ?
+        `No ${label(s.filter).toLowerCase()} in this section yet.` :
+        s.section===1 ? 'Tap a heart to save a favorite here.' : s.section===2 ? 'Your finished stories will go here.' : 'Your shelf is empty';
+      return `<div class="wl-empty">${!shelf.length?letter:''}<p>${message}</p><button class="wl-btn wl-soft" data-do="${shelf.length?'home':'add'}">${shelf.length?'See all picks':icon('plus')+'Add your first pick'}</button></div>`;
+    }
+    return `<div class="wl-grid">${rows.map(x=>tile(x,s)).join('')}</div>${count<2?'':`<div class="wl-pager">
+      <button data-do="page" data-id="-1" aria-label="Previous page" ${s.page===0?'disabled':''}>${icon('back')}</button>
+      ${s.page+1} / ${count}<button data-do="page" data-id="1" aria-label="Next page" ${s.page+1===count?'disabled':''}>${icon('next')}</button></div>`}`;
+  }
+  function editor(s,x) {
+    return `<div class="wl-form">
+      <h2 id="wl-dialog-${s.i}">${x?'Edit pick':'Add a pick'}</h2>
+      ${fileReady?library.controls(icon):standalone?'<p role="alert">File storage is unavailable. Allow site storage to attach a movie or book.</p>':''}
+      <div class="wl-fields">
+        <label>Title<input name="title" required maxlength="80" value="${esc(x?.title||'')}" placeholder="Movie, series or book title"></label>
+        <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
+      </div>
+      <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
+      ${fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
+      <p class="wl-status" role="alert"></p>
+      <div class="wl-line">${x?'<button type="button" data-do="remove" class="wl-text">Remove pick</button>':''}
+      <button class="wl-btn wl-main" type="button" data-do="save">${icon('tick')}${x?'Save changes':'Save pick'}</button></div>
+    </div>`;
+  }
+  function details(s,x) {
+    return `<div class="wl-details">
+      <div class="wl-book">${poster(x)}</div>
+      <div class="wl-copy">
+        <span class="wl-type">${icon(x.kind)}${x.kind}</span>
+        <h2 id="wl-dialog-${s.i}">${esc(x.title)}</h2>
+        ${x.note ? `<p class="wl-message">${esc(x.note)}</p>`:''}
+        ${x.file ? `<div class="wl-file-info">${esc(x.file.name)} · ${library.bytes(x.file.size)}</div>`:''}
+        <div class="wl-line">
+          ${x.file?`<button data-do="read" class="wl-btn wl-main">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+(x.kind==='Series'?'Play episode':'Play movie')}</button>`:''}
+          <button data-do="done" class="wl-btn ${x.done||x.file?'wl-soft':'wl-main'}" aria-pressed="${!!x.done}">${icon('tick')}${x.done?'Finished':x.kind==='Book'?'Mark as read':'Mark as watched'}</button>
+          ${favorite(x)}
+        </div>
+        <div class="wl-line"><button class="wl-text" data-do="edit">${icon('pen')}Edit pick</button>
+        ${s.panel.random && candidates(s,x.key).length?`<button class="wl-text" data-do="again">${icon('dice')}Pick again</button>`:''}</div>
+      </div></div>`;
+  }
+  function panel(s) {
+    const x = get(s.panel.key);
+    const content = s.panel.mode==='edit' ? editor(s,x) :
+      s.panel.mode==='read' ? `<div class="wl-reader">
+        <div class="wl-line"><button class="wl-text" data-do="back">${icon('back')}Back</button>
+        <h2 id="wl-dialog-${s.i}">${esc(x.title)}</h2></div>
+        <div class="wl-display">Opening file…</div>
+        <div class="wl-reader-footer"><span>${x.file.ext==='epub'?'EPUB · Text view':esc(x.file.name)}</span><a hidden>Download original</a></div>
+      </div>` :
+      s.panel.mode==='remove' ? `<div class="wl-delete"><h2 id="wl-dialog-${s.i}">Remove ${esc(x.title)}?</h2>
+        <p>${x.file || x.cover?'This removes the pick, note and attached copies from the shelf. Your original files stay on your device.':'This removes the pick and its note from all three designs.'}</p>
+        <div class="wl-line"><button data-do="edit" class="wl-btn wl-soft">Keep pick</button><button data-do="confirm" class="wl-btn wl-main">Remove</button></div></div>` :
+      details(s,x);
+    return `<div class="wl-shade"><div class="wl-dialog" role="dialog" aria-modal="true" aria-labelledby="wl-dialog-${s.i}">
+      <button class="wl-x" data-do="close" aria-label="Close">${icon('close')}</button>${content}
+      ${s.panel.mode!=='edit'?'<p class="wl-status" role="alert"></p>':''}</div></div>`;
+  }
+  function refresh(s) {
+    s.disposeReader?.();
+    s.disposeCovers?.();
+    s.disposeReader=s.disposeCovers=s.attachments=null;
+    const picks = visible(s);
+    if (s.panel && s.panel.key!==undefined && !get(s.panel.key)) s.panel=null;
+    s.el.innerHTML = `<div class="wl-board">
+      <div class="wl-base" ${s.panel?'inert':''}>
+        ${header(s)}${hero(s,picks)}${tools(s)}${collection(s,picks)}
+      </div>${s.panel?panel(s):''}
+      ${s.panel?'':'<p class="wl-status" role="alert"></p>'}</div>`;
+    s.el.querySelectorAll('button,select').forEach(el=>el.classList.add('cursor-interaction'));
+    if (fileReady && !s.el.hidden) {
+      s.disposeCovers=library.covers(s.el);
+      const item=get(s.panel?.key);
+      if (s.panel?.mode==='edit') s.attachments=library.attach(s.el.querySelector('.wl-form'),item);
+      if (s.panel?.mode==='read') s.disposeReader=reader.mount(s.el.querySelector('.wl-reader'),item);
+    }
+  }
+  function showLocal() {
+    screens.forEach(s=>{s.el.hidden=s.i!==selected;});
+  }
+  function renderAll() {
+    if (standalone) showLocal();
+    screens.forEach(refresh);
+  }
+  function update(s, all=false, focus='') {
+    if (all) renderAll();
+    else refresh(s);
+    const target = s.panel ? (s.el.querySelector('input[name=title]') || s.el.querySelector('.wl-x')) :
+      (focus && s.el.querySelector(focus)) || s.el.querySelector('[data-do="section"][aria-pressed="true"]');
+    target?.focus({preventScroll:true});
+    if (standalone && s.panel) {
+      const box = s.el.querySelector('.wl-dialog');
+      const bounds = box.getBoundingClientRect();
+      if (bounds.top<0 || bounds.bottom>innerHeight) box.scrollIntoView({block:'center'});
+    }
+  }
+  function reset(s) {
+    s.section = s.page = s.order = 0;
+    s.filter = 'All';
+  }
+  function handle(s,button) {
+    if (busy) return;
+    const {do:action, id} = button.dataset;
+    const item = get(id ?? s.panel?.key);
+    const source = `[data-do="${action}"]${id===undefined?'':`[data-id="${id}"]`}`;
+    let focus=source;
+    switch(action) {
+      case 'save': savePick(s); return;
+      case 'section': reset(s); s.section=Number(id); break;
+      case 'home': reset(s); break;
+      case 'filter': s.filter=id; s.page=0; break;
+      case 'page': s.page+=Number(id); break;
+      case 'shuffle': s.feature=randomPick(s,s.feature)?.key; break;
+      case 'add': s.panel={mode:'edit', source}; break;
+      case 'open': s.panel={mode:'view',key:item.key,source}; break;
+      case 'surprise': case 'again': {
+        const x=randomPick(s,s.panel?.key);
+        if (!x) return;
+        s.panel={mode:'view',key:x.key,random:true,source:'[data-do="surprise"]'};
+        break;
+      }
+      case 'heart': case 'done': {
+        const field=action==='heart'?'favorite':'done';
+        const picks=shelf.map(x=>x===item ? {...x,[field]:!x[field]} : x);
+        persist(s,{picks},()=>update(s,true,focus));
+        return;
+      }
+      case 'back': s.panel.mode='view'; break;
+      case 'read': case 'edit': case 'remove': s.panel.mode=action; break;
+      case 'confirm': {
+        const picks=shelf.filter(x=>x.key!==item.key);
+        const writes={['file:'+item.key]:null,['cover:'+item.key]:null};
+        persist(s,{picks,writes},()=>{s.panel=null;update(s,true);});
+        return;
+      }
+      case 'close': focus=s.panel.source; s.panel=null; break;
+      default: return;
+    }
+    update(s,false,focus);
+  }
+  function savePick(s) {
+    const titleInput=s.el.querySelector('[name="title"]');
+    const title=titleInput.value.trim();
+    if (!title) {
+      titleInput.setCustomValidity('Please enter a title.');
+      titleInput.reportValidity();
+      titleInput.focus();
+      return;
+    }
+    const item=get(s.panel.key);
+    const kind=s.el.querySelector('[name="kind"]').value;
+    const note=s.el.querySelector('[name="note"]').value.trim();
+    const key=item?.key ?? Math.max(0,...shelf.map(x=>x.key))+1;
+    let attachments;
+    try {
+      attachments=s.attachments?.(key) || {};
+    } catch (err) {
+      s.el.querySelector('.wl-status').textContent=err.message;
+      return;
+    }
+    const entry={favorite:false,done:false,...item,key,title,kind,note,...attachments.meta};
+    const picks=item?shelf.map(x=>x===item ? entry : x):[entry,...shelf];
+    persist(s,{picks,writes:attachments.writes},()=>{
+      s.panel=null;
+      if (!item || !visible(s).some(x=>x.key===key)) {
+        const uploads=s.section===3 && entry.file;
+        reset(s);
+        if (uploads) s.section=3;
+      }
+      s.feature=key;
+      update(s,true,`[data-do="open"][data-id="${key}"]`);
+    });
+  }
+  function wire(s) {
+    s.el.addEventListener('click',e=>{
+      if (e.target.classList.contains('wl-shade')) s.el.querySelector('.wl-x').click();
+      const button=e.target.closest('button[data-do]');
+      if (button) handle(s,button);
+    });
+    s.el.addEventListener('change',e=>{
+      if (e.target.dataset.choose==='design') {
+        persist(s,{design:Number(e.target.value)},()=>{
+          renderAll();
+          screens[selected].el.querySelector('[data-choose="design"]').focus();
+        });
+      } else if (e.target.dataset.choose==='order') {
+        s.order=Number(e.target.value); s.page=0;
+        update(s,false,'[data-choose="order"]');
+      }
+    });
+    s.el.addEventListener('input',e=>{ if(e.target.name==='title') e.target.setCustomValidity(''); });
+    s.el.addEventListener('keydown',e=>{
+      if (!s.panel) return;
+      if (e.key==='Enter' && !e.isComposing && e.target.name==='title') {
+        e.preventDefault();
+        savePick(s);
+        return;
+      }
+      if (e.key==='Escape') s.el.querySelector('.wl-x').click();
+      if (e.key==='Tab') {
+        const controls=[...s.el.querySelectorAll('.wl-dialog :is(button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],video[controls],iframe)')].filter(el=>!el.hidden);
+        const first=controls[0], last=controls[controls.length-1];
+        if (e.shiftKey && e.target===first) {e.preventDefault();last.focus();}
+        if (!e.shiftKey && e.target===last) {e.preventDefault();first.focus();}
+      }
+    });
+  }
+  screens.forEach(wire);
+  start();
+  if (!standalone) {
+    window.addEventListener('openai:set_globals',e=>{
+      const state = e.detail?.globals?.widgetState?.privateContent;
+      if (state?.version===version && JSON.stringify(state.picks)!==JSON.stringify(shelf)) {
+        restore(state); renderAll();
+      }
+    });
+    if (globalThis.Tweak) screens.forEach(s=>{
+      function customize() {
+        s.el.style.setProperty('--wl-corners',s.radius+'px');
+        s.el.classList.toggle('wl-hide-notes',!s.showNotes);
+      }
+      const tweak=new Tweak({container:s.el,onChange:customize});
+      tweak.addSlider(s,'radius',{label:'Cover corners',min:0,max:22,unit:'px'});
+      if (s.i===2) tweak.addToggle(s,'showNotes',{label:'Handwritten notes'});
+      customize();
+    });
+  }
+})();

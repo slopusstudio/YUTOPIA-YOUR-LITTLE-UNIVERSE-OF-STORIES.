@@ -1,0 +1,99 @@
+/* Local file picker */
+.wl-dialog:has(.wl-attachments) {width:min(100%,600px);padding:28px 32px}
+.wl-dialog:has(.wl-attachments) .wl-form {gap:16px}
+.wl-form .wl-fields {display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,28%);gap:12px}
+.wl-attachments {display:grid;gap:10px;min-width:0}
+.wl-slot {position:relative;min-width:0}
+.wl-slot .wl-drop {
+  position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px;
+  border:1.5px dashed color-mix(in srgb,var(--wl-tone) 56%,var(--wl-paper));
+  border-radius:13px;background:color-mix(in srgb,var(--wl-soft) 52%,var(--wl-paper));
+  font-size:15px;line-height:1.35;min-width:0;color:var(--wl-tone);
+}
+.wl-slot[data-slot=cover] .wl-drop {background:none;border:1px solid var(--wl-edge);padding-block:11px}
+.wl-slot .wl-drop:hover,.wl-slot.wl-over .wl-drop {background:var(--wl-soft);border-color:var(--wl-tone)}
+.wl-slot .wl-drop:focus-within {outline:2px solid var(--wl-tone);outline-offset:2px}
+.wl-slot .wl-drop input[type=file] {
+  position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0;border:none
+}
+.wl-drop input::file-selector-button {cursor:pointer}
+.wl-drop span:last-child {min-width:0}
+.wl-drop small,.wl .wl-local,.wl .wl-file-info,.wl .wl-reader-footer,.wl .wl-status {
+  display:block;font:500 13px/1.45 var(--wl-sans);color:var(--wl-muted);overflow-wrap:anywhere
+}
+.wl-drop small {margin-top:3px;font-size:12px}
+.wl-drop strong {display:block;overflow-wrap:anywhere}
+.wl-drop .wl-upload-glyph {
+  background:var(--wl-soft);width:39px;height:39px;border-radius:50%;display:grid;place-items:center;flex:none
+}
+.wl-attached .wl-drop, .wl-rejected .wl-drop {padding-right:53px;border-style:solid}
+.wl-slot .wl-clear {
+  position:absolute;top:50%;right:5px;transform:translateY(-50%);color:var(--wl-tone);width:42px;height:42px;border-radius:50%
+}
+.wl-clear:hover {background:var(--wl-soft)}
+.wl .wl-status {color:var(--wl-tone);font-size:14px}
+.wl .wl-status:empty {display:none}
+.wl-board>.wl-status:not(:empty) {
+  position:absolute;z-index:5;top:var(--h-head);right:4%;margin-left:4%;padding:14px 18px;
+  background:var(--wl-soft);border-radius:10px;box-shadow:0 4px 12px #17040c18
+}
+.wl .wl-file-info {margin-top:1.25em}
+.wl-dialog:has(.wl-file-info) .wl-copy .wl-line {gap:9px}
+.wl-dialog:has(.wl-file-info) .wl-btn {padding-inline:1.05em;font-size:14px}
+.wl .wl-badge {
+  position:absolute;bottom:.65em;left:.6em;display:grid;place-items:center;
+  width:25px;height:25px;border-radius:50%;background:#241419ac;color:#fff;backdrop-filter:blur(4px);
+  font-size:10px
+}
+.wl-notes .wl-badge {display:none}
+.wl .wl-art.wl-image {padding:0}
+.wl .wl-image::after {display:none}
+.wl-image img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wl-image img:not([src]) {display:none}
+.wl-dialog:has(.wl-reader) {width:min(100%,1060px);padding:18px 22px}
+.wl-reader .wl-line {flex-wrap:nowrap;gap:14px;padding-right:36px}
+.wl-reader .wl-text {flex:none}
+.wl-reader h2 {font-size:clamp(20px,2.5cqw,30px);letter-spacing:-.02em}
+.wl-display {margin:10px 0 14px;min-width:0}
+.wl-display video,.wl-display iframe,.wl-pages {
+  display:block;width:100%;border:0;border-radius:10px;background:var(--wl-paper)
+}
+.wl-display video {background:#0a0808;aspect-ratio:16/9;max-height:70dvh}
+.wl-display iframe,.wl-pages {height:65dvh;border:1px solid var(--wl-edge)}
+.wl .wl-pages {
+  white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;
+  padding:clamp(16px,4cqw,48px) max(16px,calc((100% - 65ch)/2));font:400 clamp(17px,2cqw,23px)/1.65 Georgia,serif;
+}
+.wl-reader .wl-chapters {justify-content:space-between;gap:10px;padding-right:0;margin:0 0 12px}
+.wl-chapters select {appearance:auto;max-width:50%;font-size:15px;background:var(--wl-paper)}
+.wl .wl-reader-footer {display:flex;align-items:center;justify-content:space-between;gap:15px}
+.wl-reader-footer a {flex:none;color:var(--wl-tone);font-weight:650;text-underline-offset:2px}
+@container (min-width:641px) and (max-width:845px) {
+  .wl .wl-nav {gap:1.8cqw;font-size:12px}
+  .wl .wl-header {gap:1cqw}
+  .wl-header .wl-btn {padding-inline:10px}
+  .wl-header .wl-actions {gap:5px}
+  .wl-header .wl-logo {font-size:22px}
+}
+@container (max-width:640px) {
+  .wl .wl-nav {gap:0;justify-content:space-between;font-size:clamp(12px,3.5cqw,14px)}
+  .wl .wl-nav button {padding-inline:2px}
+  .wl-dialog:has(.wl-attachments) {padding:22px 18px}
+  .wl-dialog:has(.wl-attachments) .wl-form {gap:13px}
+  .wl-attachments {gap:8px}
+  .wl-slot .wl-drop {font-size:14px;gap:10px;padding:12px}
+  .wl-attached .wl-drop, .wl-rejected .wl-drop {padding-right:46px}
+  .wl-upload-glyph {font-size:14px}
+  .wl-dialog:has(.wl-reader) {padding:16px 12px}
+  .wl-reader .wl-line {gap:8px}
+  .wl-reader .wl-chapters .wl-btn {font-size:12px;padding-inline:10px}
+  .wl-chapters select {font-size:13px}
+}
+@container (max-width:440px) {
+  .wl-form .wl-fields {grid-template-columns:1fr;gap:10px}
+  .wl-form :is(input,textarea,select) {padding:.52em .6em}
+  .wl-drop .wl-upload-glyph {width:32px;height:32px}
+  .wl-slot .wl-drop small {font-size:11px}
+  .wl .wl-local {font-size:12px}
+  .wl-reader-footer {flex-wrap:wrap}
+}

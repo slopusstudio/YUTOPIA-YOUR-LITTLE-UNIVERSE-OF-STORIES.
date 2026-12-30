@@ -1,0 +1,17 @@
+/.vercel/
+/dist/
+/with-love-vercel.zip
+/yutopia-vercel.zip
+/.env*
+/node_modules/
+
+# Local design drafts and personal media
+/ARTWORK.md
+/assets/covers.webp
+/uploads/
+*.epub
+*.pdf
+*.mp4
+*.m4v
+*.mov
+*.webm

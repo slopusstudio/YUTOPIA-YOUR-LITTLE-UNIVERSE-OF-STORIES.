@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffaf3">
+  <title>YUTOPIA | LITTLE UNIVERSE OF STORIES.</title>
+  <meta name="application-name" content="YUTOPIA">
+  <meta name="description" content="YUTOPIA is a little universe of stories. Keep your favorite movies, series, books and personal notes together on one shelf.">
+  <meta property="og:title" content="YUTOPIA | LITTLE UNIVERSE OF STORIES.">
+  <link rel="stylesheet" href="shelf.css">
+  <link rel="stylesheet" href="library.css">
+  <style>
+    html { color-scheme: light dark; background: light-dark(#fffcf7,#211b1c); }
+    body { margin: 0; }
+    #with-love-preview { max-width: 1440px; margin: 0 auto; }
+    html:has(.wl-night:not([hidden])) { background: #0d101b; }
+    html:has(.wl-notes:not([hidden])) { background: light-dark(#f8f4e8,#292622); }
+    .wl button, .wl select { cursor: pointer; }
+    .wl [hidden] { display: none; }
+  </style>
+  <script defer src="assets/zip.min.js"></script>
+  <script defer src="library.js"></script>
+  <script defer src="reader.js"></script>
+  <script defer src="shelf.js"></script>
+</head>
+<body>
+  <main id="with-love-preview" data-local="true" aria-label="YUTOPIA | LITTLE UNIVERSE OF STORIES.">
+    <section class="wl wl-sun" data-variant="Sunset shelf" aria-label="Sunset shelf"></section>
+    <section class="wl wl-night" data-variant="Movie night" aria-label="Movie night" hidden></section>
+    <section class="wl wl-notes" data-variant="Love notes" aria-label="Love notes" hidden></section>
+  </main>
+</body>
+</html>
