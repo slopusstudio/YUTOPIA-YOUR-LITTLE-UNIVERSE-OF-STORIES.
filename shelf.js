@@ -182,7 +182,10 @@
         <button type="button" data-do="invite" class="wl-btn wl-main" ${drive.connected()?'':'hidden'}>Enable homepage uploads</button>
         <a class="wl-text" href="/">View shelf</a>
       </div>
-      <input aria-label="Encrypted Vercel setting" type="password" readonly hidden name="inviteLink">
+      <div data-config hidden>
+        <button type="button" data-do="copy-config" class="wl-btn wl-main">Copy configuration</button>
+        <input aria-label="Encrypted Vercel setting" type="text" autocomplete="off" spellcheck="false" readonly hidden name="inviteLink" style="-webkit-text-security:disc;color:transparent">
+      </div>
       <p class="wl-local">Once enabled, anyone visiting the homepage can use your Drive storage. Disconnecting here only signs you out. Revoke YUTOPIA in Google to stop uploads. Viewing files requires Drive access.</p>
       <p class="wl-owner-message" role="status"></p>
     </section>`;
@@ -352,12 +355,32 @@
         s.panel.unlink=!s.panel.unlink;
         button.textContent=s.panel.unlink?'File will be unlinked · Undo':'Unlink Drive file on save';
         return;
+      case 'copy-config': {
+        if(!admin) return;
+        const field=s.el.querySelector('[name=inviteLink]');
+        const status=s.el.querySelector('.wl-owner-message');
+        if(!field.value) return;
+        const copied=()=>{status.textContent='Copied. Paste into YUTOPIA_UPLOAD_CONFIG in Vercel, save for Production and redeploy. Keep it private.';};
+        const fallback=()=>{
+          field.hidden=false;
+          field.focus();
+          field.select();
+          try {
+            if(document.execCommand('copy')) {field.hidden=true;copied();return;}
+          } catch {}
+          status.textContent='Clipboard blocked. The setting is selected. Press Ctrl+C or ⌘C, then paste it in Vercel.';
+        };
+        if(navigator.clipboard?.writeText) navigator.clipboard.writeText(field.value).then(copied,fallback);
+        else fallback();
+        return;
+      }
       case 'invite': {
         if(!admin) return;
         const status=s.el.querySelector('.wl-owner-message');
         button.disabled=true;
         drive.invite().then(result=>{
           const field=s.el.querySelector('[name=inviteLink]');
+          s.el.querySelector('[data-config]').hidden=!!result.enabled;
           if(result.enabled) {
             field.hidden=true;
             field.value='';
@@ -365,9 +388,8 @@
             return;
           }
           field.value=result.setup;
-          field.hidden=false;
-          field.select();
-          status.textContent='Automatic setup unavailable. Copy the selected encrypted value into Vercel as YUTOPIA_UPLOAD_CONFIG and redeploy. Keep it private.';
+          field.hidden=true;
+          status.textContent='Click Copy configuration, then paste into Vercel as YUTOPIA_UPLOAD_CONFIG and redeploy. Keep it private.';
         }).catch(err=>{status.textContent=err.message;}).finally(()=>{button.disabled=false;});
         return;
       }
@@ -375,6 +397,7 @@
         if(!admin) return;
         const status=s.el.querySelector('.wl-owner-message');
         const field=s.el.querySelector('[name=inviteLink]');
+        s.el.querySelector('[data-config]').hidden=true;
         field.hidden=true;
         field.value='';
         status.textContent='';
