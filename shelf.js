@@ -431,6 +431,34 @@
     if (standalone) showLocal();
     screens.forEach(refresh);
   }
+  const motionAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function glide(s,action,direction=0) {
+    if(!motionAllowed() || !s.el.animate) return;
+    const enter=(node,x,y,delay=0)=>node?.animate(
+      [{opacity:0,translate:x+'px '+y+'px'},{opacity:1,translate:'0 0'}],
+      {duration:480,delay,fill:'backwards',easing:'cubic-bezier(.2,.74,.24,1)'});
+    if(action==='search') enter(s.el.querySelector('.wl-search'),0,-8);
+    if(action==='shuffle'||action==='section'||action==='filter')
+      enter(s.el.querySelector('.wl-spot'),direction*14,6);
+    if(!['section','home','page','filter','order','search','clear-search'].includes(action)) return;
+    const groups=s.el.querySelectorAll('.wl-results :is(.wl-category-head,.wl-tile,.wl-category-add,.wl-empty,.wl-pager)');
+    groups.forEach((node,i)=>enter(node,direction*22,direction?0:12,Math.min(i,6)*26));
+  }
+  // Keep the outgoing dialog or design visible while the new view is rendered.
+  function crossfade(s,render) {
+    if(!motionAllowed()||!document.startViewTransition) {
+      render();
+      if(motionAllowed()) screens[selected].el.animate?.([{opacity:.5},{opacity:1}],{duration:320});
+      return;
+    }
+    const html=document.documentElement;
+    html.classList.add('wl-switching');
+    const transition=document.startViewTransition(render);
+    s.transition=transition;
+    transition.finished.finally(()=>{
+      if(s.transition===transition) html.classList.remove('wl-switching');
+    });
+  }
   function update(s, all=false, focus='') {
     if (all) renderAll();
     else refresh(s);
@@ -451,6 +479,8 @@
   function handle(s,button) {
     if (busy) return;
     const {do:action, id} = button.dataset;
+    const direction=action==='page'?Number(id):action==='filter'?Math.sign(kinds.indexOf(id)-kinds.indexOf(s.filter)):
+      action==='section'?Math.sign([0,3,1,2].indexOf(Number(id))-[0,3,1,2].indexOf(s.section)):0;
     const item = get(id ?? s.panel?.key);
     const source = `[data-do="${action}"]${id===undefined?'':`[data-id="${id}"]`}`;
     let focus=source;
@@ -608,10 +638,14 @@
         persist(s,{picks,writes},()=>{s.panel=null;update(s,true);});
         return;
       }
-      case 'close': focus=s.panel.source; s.panel=null; break;
+      case 'close':
+        focus=s.panel.source;
+        crossfade(s,()=>{s.panel=null;update(s,false,focus);});
+        return;
       default: return;
     }
     update(s,false,focus);
+    glide(s,action,direction);
   }
   function savePick(s) {
     const titleInput=s.el.querySelector('[name="title"]');
@@ -694,12 +728,15 @@
     s.el.addEventListener('change',e=>{
       if (e.target.dataset.choose==='design') {
         persist(s,{design:Number(e.target.value)},()=>{
-          renderAll();
-          screens[selected].el.querySelector('[data-choose="design"]').focus();
+          crossfade(s,()=>{
+            renderAll();
+            screens[selected].el.querySelector('[data-choose="design"]').focus({preventScroll:true});
+          });
         });
       } else if (e.target.dataset.choose==='order') {
         s.order=Number(e.target.value); s.page=0;
         update(s,false,'[data-choose="order"]');
+        glide(s,'order');
       }
     });
     s.el.addEventListener('input',e=>{

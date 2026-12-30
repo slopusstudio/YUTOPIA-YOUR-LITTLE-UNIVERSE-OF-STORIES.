@@ -203,6 +203,10 @@
 @media (prefers-reduced-motion:no-preference) {
   ::view-transition-old(root) {animation:wl-depart .76s cubic-bezier(.42,0,.3,1) both}
   ::view-transition-new(root) {animation:wl-arrive .85s cubic-bezier(.25,.65,.22,1) both}
+  html.wl-switching::view-transition-old(root) {animation:wl-appear .26s ease-in reverse both}
+  html.wl-switching::view-transition-new(root) {animation:wl-appear .36s ease-out both}
+  .wl .wl-welcome .wl-form:not([hidden]) {animation:wl-arrive .38s ease-out}
+  .wl .wl-preview iframe {animation:wl-appear .5s ease-out}
   .wl-welcome-card {animation:wl-arrive .8s cubic-bezier(.2,.75,.24,1)}
   .wl .wl-shade {animation:wl-appear .32s ease-out}
   .wl .wl-dialog {animation:wl-arrive .42s cubic-bezier(.2,.75,.24,1)}

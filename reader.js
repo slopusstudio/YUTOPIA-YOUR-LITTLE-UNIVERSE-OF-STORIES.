@@ -66,6 +66,9 @@ const reader = (() => {
         page.textContent=content.join('').replace(/[ \t]+/g,' ').replace(/\n\s*\n/g,'\n\n').trim() ||
           'This section has no readable text. Try the next section.';
         page.scrollTop=0;
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          page.animate?.([{opacity:.25,translate:'0 8px'},{opacity:1,translate:'0 0'}],
+            {duration:380,easing:'ease-out'});
       } catch {
         if (select.selectedIndex===i) page.textContent='This section couldn’t be read. Try the next one or download the book.';
       }
