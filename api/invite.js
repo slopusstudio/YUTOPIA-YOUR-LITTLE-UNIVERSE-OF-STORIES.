@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const origin = 'https://yutopia-bookverse.vercel.app';
+const origin = 'https://yutopia-verse.vercel.app';
 const client_id = '540155923812-l32d81beml8jnuln44gv04e6ru6r5tne.apps.googleusercontent.com';
 const owner = '665a76c3f34539ec783ca7e164365b09a5b2470634273acd04fc64120511f008';
 const client_secret = process.env.GOOGLE_CLIENT_SECRET;

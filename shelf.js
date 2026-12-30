@@ -3,7 +3,8 @@
   const root = document.getElementById('with-love-preview');
   const standalone = root.dataset.local === 'true';
   const storageKey = 'with-love.collection.v1';
-  const apiUrl = 'https://yutopia-api.sakshampanwar-dream.workers.dev';
+  const picksUrl = '/api/picks';
+  let shelfUnavailable=false;
   const version = 2;
   const formats = ['Movie', 'Series', 'Book'];
   const kinds = ['All', ...formats];
@@ -37,7 +38,7 @@
     } else restore(window.openai?.widgetState?.privateContent);
     if (online) {
       try {
-        const rows = await fetch(apiUrl + '/picks').then(r => r.ok ? r.json() : Promise.reject());
+        const rows = await fetch(picksUrl).then(r => r.ok ? r.json() : Promise.reject());
         const local=new Map(shelf.filter(x=>x.apiId).map(x=>[String(x.apiId),x]));
         let key=Math.max(0,...shelf.map(x=>x.key));
         shelf = rows.map(row => ({
@@ -46,7 +47,7 @@
           favorite: !!row.favorite, done: !!row.finished
         }));
       } catch {
-        // The local shelf remains available if the API is temporarily unreachable.
+        shelfUnavailable=true;
       }
     }
     if(entrance) {
@@ -69,19 +70,19 @@
     const oldMap = new Map(previous.map(x => [x.apiId, x]));
     const nextMap = new Map(next.map(x => [x.apiId, x]));
     for (const item of previous) if (item.apiId && !nextMap.has(item.apiId)) {
-      const response=await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {method:'DELETE'});
+      const response=await fetch(picksUrl+'?id='+encodeURIComponent(item.apiId), {method:'DELETE'});
       if (!response.ok) throw new Error('Could not remove this pick.');
     }
     for (const item of next) {
       if (previous.includes(item)) continue;
       const payload = {...drive.pack(item),kind:item.kind,favorite:item.favorite,finished:item.done};
       if (item.apiId && oldMap.has(item.apiId)) {
-        const response=await fetch(apiUrl + '/picks/' + encodeURIComponent(item.apiId), {
+        const response=await fetch(picksUrl+'?id='+encodeURIComponent(item.apiId), {
           method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
         });
         if (!response.ok) throw new Error('Could not update this pick.');
       } else {
-        const result = await fetch(apiUrl + '/picks', {
+        const result = await fetch(picksUrl, {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
         }).then(r => r.ok ? r.json() : Promise.reject());
         item.apiId = result.id;
@@ -338,6 +339,7 @@
       </div></div>`;
   }
   function collection(s,picks) {
+    if(shelfUnavailable&&!shelf.length) return '<div class="wl-empty"><p>Couldn’t load the shared shelf.</p><button class="wl-btn wl-main" data-do="reload-shelf">Try again</button></div>';
     if(s.query.trim()&&!picks.length) return `<div class="wl-empty"><p>No matches in this section.</p><button data-do="clear-search" class="wl-btn wl-soft">Clear search</button></div>`;
     if(s.filter==='All' && picks.length) {
       return ['Book','Movie','Series'].map(kind=>{
@@ -553,6 +555,7 @@
     const source = `[data-do="${action}"]${id===undefined?'':`[data-id="${id}"]`}`;
     let focus=source;
     switch(action) {
+      case 'reload-shelf': location.reload(); return;
       case 'welcome-add': {
         const form=s.el.querySelector('.wl-form');
         form.hidden=!form.hidden;
