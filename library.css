@@ -150,3 +150,24 @@
 @container (max-width:365px) {
   .wl .wl-identity span,.wl .wl-logo .wl-letter {display:none}
 }
+.wl .wl-welcome {
+  min-height:100dvh;display:grid;place-items:center;padding:clamp(18px,5vw,64px);
+  background:linear-gradient(#ffead280,#ffc8b530),url("assets/rooftops.webp") 67% center/cover;
+}
+.wl-welcome-card {
+  width:min(100%,560px);min-width:0;text-align:center;background:var(--wl-paper);
+  padding:clamp(26px,5vw,56px) clamp(16px,4vw,44px);border-radius:32px;
+  box-shadow:0 22px 76px #52243b33,0 3px 12px #52243b12;
+  font:500 16px/1.4 var(--wl-sans);
+}
+.wl .wl-welcome-brand {display:flex;align-items:center;justify-content:center;gap:10px;color:var(--wl-tone);font:400 22px/1 var(--wl-serif);letter-spacing:.09em}
+.wl .wl-welcome-brand .wl-letter {width:40px;height:36px}
+.wl .wl-welcome h1 {font:400 clamp(38px,6vw,58px)/1.15 var(--wl-serif);margin:24px 0}
+.wl .wl-choices {display:flex;align-items:flex-start;justify-content:center;gap:clamp(4px,2vw,22px);flex-wrap:wrap}
+.wl .wl-welcome .wl-person {width:clamp(104px,30vw,136px);gap:12px}
+.wl .wl-welcome .wl-person:hover {background:var(--wl-soft)}
+.wl .wl-welcome :is(.wl-avatar,.wl-add-avatar) {width:clamp(82px,22vw,104px);height:auto;aspect-ratio:1}
+.wl .wl-add-avatar {display:grid;place-items:center;border:2px dashed var(--wl-tone);color:var(--wl-tone);background:var(--wl-soft);border-radius:50%;font-size:32px}
+.wl .wl-welcome .wl-form {margin:24px auto 0;max-width:330px;text-align:left}
+.wl .wl-welcome .wl-form .wl-main {margin:0}
+.wl .wl-welcome .wl-status:not(:empty) {margin-top:16px}

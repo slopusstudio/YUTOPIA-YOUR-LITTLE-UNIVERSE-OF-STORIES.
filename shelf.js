@@ -180,6 +180,24 @@
       <path d="M34 16C23 7 26 23 34 19C44 25 45 10 34 16" fill="#dc4461" stroke="#8d2941"/><circle cx="34" cy="17.5" r="2.3" fill="#fff0c8"/>
     </svg>`;
   }
+  function welcome(s) {
+    s.el.innerHTML=`<div class="wl-welcome">
+      <div class="wl-welcome-card">
+        <div class="wl-welcome-brand">${letter}YUTOPIA</div>
+        <h1>Who’s here?</h1>
+        <div class="wl-choices">
+          ${profiles.map((name,i)=>`<button class="wl-person" data-do="switch-profile" data-id="${i}">${avatar(i)}<span>${esc(name)}</span></button>`).join('')}
+          <button class="wl-person" data-do="welcome-add" aria-expanded="false"><span class="wl-add-avatar">${icon('plus')}</span><span>Add profile</span></button>
+        </div>
+        <div class="wl-form" hidden>
+          <label>Profile name<input name="profile" maxlength="20" placeholder="Enter a name" autocomplete="off"></label>
+          <button class="wl-btn wl-main" data-do="create-profile">Open shelf ${icon('next')}</button>
+          <p class="wl-local">Profiles stay on this device and share one shelf.</p>
+        </div>
+        <p class="wl-status" role="status"></p>
+      </div>
+    </div>`;
+  }
   function profilePanel(s) {
     return `<div class="wl-form wl-people">
       <h2 id="wl-dialog-${s.i}">Who’s here?</h2>
@@ -403,6 +421,14 @@
     const source = `[data-do="${action}"]${id===undefined?'':`[data-id="${id}"]`}`;
     let focus=source;
     switch(action) {
+      case 'welcome-add': {
+        const form=s.el.querySelector('.wl-form');
+        form.hidden=!form.hidden;
+        button.setAttribute('aria-expanded',String(!form.hidden));
+        if(!form.hidden) form.querySelector('input').focus();
+        else button.focus();
+        return;
+      }
       case 'profiles': case 'new-profile':
         s.panel={mode:'profiles',source};
         update(s);
@@ -419,10 +445,19 @@
           next=names.push(name)-1;
         }
         try {localStorage.setItem(profileKey,JSON.stringify({names,active:next}));}
-        catch {status.textContent='Allow browser storage to save profiles.';return;}
+        catch {
+          if(action==='create-profile'){status.textContent='Allow browser storage to save profiles.';return;}
+        }
         profiles=names;
         active=next;
         s.panel=null;
+        if(s.el.querySelector('.wl-welcome')){
+          busy=true;
+          status.textContent='Opening your shelf…';
+          start().then(()=>screens[selected].el.querySelector('[data-do=profiles]')?.focus({preventScroll:true}))
+            .finally(()=>{busy=false;});
+          return;
+        }
         update(s,true,'[data-do=profiles]');
         return;
       }
@@ -593,6 +628,11 @@
     });
     s.el.addEventListener('input',e=>{ if(e.target.name==='title') e.target.setCustomValidity(''); });
     s.el.addEventListener('keydown',e=>{
+      if(e.target.name==='profile' && !s.panel){
+        if(e.key==='Enter'&&!e.isComposing) s.el.querySelector('[data-do=create-profile]').click();
+        if(e.key==='Escape') s.el.querySelector('[data-do=welcome-add]').click();
+        return;
+      }
       if (!s.panel) return;
       if(e.key==='Enter'&&!e.isComposing&&e.target.name==='profile'){
         e.preventDefault();
@@ -614,7 +654,8 @@
     });
   }
   screens.forEach(wire);
-  start();
+  if(standalone&&!admin) welcome(screens[0]);
+  else start();
   if (!standalone) {
     window.addEventListener('openai:set_globals',e=>{
       const state = e.detail?.globals?.widgetState?.privateContent;
