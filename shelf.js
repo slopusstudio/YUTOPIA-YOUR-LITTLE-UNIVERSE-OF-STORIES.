@@ -223,6 +223,9 @@
   }
   function welcome(s) {
     s.el.innerHTML=`<div class="wl-welcome">
+      <div class="wl-evening" aria-hidden="true">
+        ${Array.from({length:24},(_,i)=>`<i style="left:${(i*37+4)%100}%;top:${(i*61+7)%100}%;--size:${7+i*7%13}px;animation-delay:-${i*3.7}s;animation-duration:${i%2?12+i%9:4+i%5}s"></i>`).join('')}
+      </div>
       <div class="wl-welcome-card">
         <div class="wl-welcome-brand">${letter}YUTOPIA</div>
         <h1>Who’s here?</h1>

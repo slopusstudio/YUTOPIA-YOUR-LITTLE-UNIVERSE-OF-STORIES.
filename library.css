@@ -158,23 +158,79 @@
 @container (max-width:365px) {
   .wl .wl-identity span,.wl .wl-logo .wl-letter {display:none}
 }
+#with-love-preview:has(.wl-welcome) {max-width:none}
 .wl .wl-welcome {
-  min-height:100dvh;display:grid;place-items:center;padding:clamp(18px,5vw,64px);
-  background:linear-gradient(#ffead280,#ffc8b530),url("assets/rooftops.webp") 67% center/cover;
+  position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;
+  display:grid;grid-template-columns:minmax(0,1fr);place-items:center;
+  padding:clamp(12px,4vmin,56px);background:#f6c196;
+}
+.wl-evening {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.wl-evening::before {
+  content:"";position:absolute;inset:-3%;
+  background:linear-gradient(110deg,#ffefd894,transparent 70%),url("assets/rooftops.webp") 68% center/cover;
+}
+.wl-evening::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 36% 42%,#ffdf91a8,transparent 53%);
+}
+.wl-evening i {position:absolute;width:var(--size);aspect-ratio:1;z-index:1}
+.wl-evening i:nth-child(odd) {
+  border-radius:90% 10% 80% 20%;background:linear-gradient(130deg,#ffecdf,#ff92a3 48%,#d94265);
+  box-shadow:inset 2px 1px 2px #fff8;opacity:.84;
+}
+.wl-evening i:nth-child(even) {
+  background:#fffce1;clip-path:polygon(50% 0,60% 39%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 39%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wl-evening::before {animation:wl-dusk 26s ease-in-out infinite alternate}
+  .wl-evening::after {animation:wl-glimmer 8s ease-in-out infinite alternate}
+  .wl-evening i {animation:wl-glimmer ease-in-out infinite alternate}
+  .wl-evening i:nth-child(odd) {top:-30px!important;animation-name:wl-petal;animation-direction:normal;animation-timing-function:linear}
+}
+@keyframes wl-dusk {to {transform:translateX(-1.6%) scale(1.045)}}
+@keyframes wl-glimmer {from {opacity:.12;transform:scale(.62)} to {opacity:.98;transform:scale(1.1)}}
+@keyframes wl-petal {
+  0% {transform:translate(0,0) rotate(0)}
+  35% {transform:translate(6vw,39vh) rotate(125deg) scaleX(.55)}
+  70% {transform:translate(-3vw,78vh) rotate(235deg)}
+  100% {transform:translate(5vw,112vh) rotate(355deg) scaleX(.6)}
 }
 .wl-welcome-card {
-  width:min(100%,560px);min-width:0;text-align:center;background:var(--wl-paper);
-  padding:clamp(26px,5vw,56px) clamp(16px,4vw,44px);border-radius:32px;
+  position:relative;width:min(100%,clamp(340px,46vw,560px));min-width:0;text-align:center;
+  background:color-mix(in srgb,var(--wl-paper) 96%,transparent);border:1px solid #ffffff63;
+  padding:clamp(18px,5.4vmin,56px) clamp(12px,4vmin,44px);border-radius:clamp(22px,4vmin,36px);
   box-shadow:0 22px 76px #52243b33,0 3px 12px #52243b12;
   font:500 16px/1.4 var(--wl-sans);
 }
 .wl .wl-welcome-brand {display:flex;align-items:center;justify-content:center;gap:10px;color:var(--wl-tone);font:400 22px/1 var(--wl-serif);letter-spacing:.09em}
 .wl .wl-welcome-brand .wl-letter {width:40px;height:36px}
-.wl .wl-welcome h1 {font:400 clamp(38px,6vw,58px)/1.15 var(--wl-serif);margin:24px 0}
+.wl .wl-welcome h1 {font:400 clamp(32px,8vmin,58px)/1.15 var(--wl-serif);margin:clamp(10px,3vmin,24px) 0}
 .wl .wl-choices {display:flex;align-items:flex-start;justify-content:center;gap:clamp(4px,2vw,22px);flex-wrap:wrap}
-.wl .wl-welcome .wl-person {width:clamp(104px,30vw,136px);gap:12px}
+.wl .wl-welcome .wl-person {width:min(46%,clamp(92px,29vmin,136px));gap:clamp(6px,1.6vmin,12px)}
 .wl .wl-welcome .wl-person:hover {background:var(--wl-soft)}
-.wl .wl-welcome :is(.wl-avatar,.wl-add-avatar) {width:clamp(82px,22vw,104px);height:auto;aspect-ratio:1}
+.wl .wl-welcome .wl-person {font-size:clamp(14px,4.2vw,16px)}
+.wl .wl-welcome :is(.wl-avatar,.wl-add-avatar) {width:min(100%,clamp(56px,21vmin,104px));height:auto;aspect-ratio:1}
+@media (min-aspect-ratio:6/5) and (min-width:700px) {
+  .wl .wl-welcome {justify-items:start;padding-inline:8vw}
+}
+@media (max-aspect-ratio:4/5) {
+  .wl .wl-welcome {align-content:start;padding-top:clamp(16px,6svh,90px)}
+  .wl-evening {background:linear-gradient(#e1a8af,#ffd8af 38%,#ffd8af)}
+  .wl-evening::before {
+    background:linear-gradient(180deg,#ffd8af,transparent 28%) center bottom/100% 68% no-repeat,
+      url("assets/rooftops.webp") 80% bottom/auto 68% no-repeat;
+  }
+  .wl-evening::after {background:radial-gradient(ellipse at 30% 22%,#ffedcbb0,transparent 53%)}
+  .wl-welcome-card {width:min(100%,480px)}
+}
+@media (max-height:440px) {
+  .wl .wl-welcome {padding-block:10px}
+  .wl .wl-welcome-card {padding-block:14px}
+  .wl .wl-welcome-brand {font-size:17px}
+  .wl .wl-welcome-brand .wl-letter {width:30px;height:26px}
+  .wl .wl-welcome .wl-person {padding-block:4px}
+  .wl .wl-welcome h1 {font-size:30px;margin:8px 0}
+}
 .wl .wl-add-avatar {display:grid;place-items:center;border:2px dashed var(--wl-tone);color:var(--wl-tone);background:var(--wl-soft);border-radius:50%;font-size:32px}
 .wl .wl-welcome .wl-form {margin:24px auto 0;max-width:330px;text-align:left}
 .wl .wl-welcome .wl-form .wl-main {margin:0}
