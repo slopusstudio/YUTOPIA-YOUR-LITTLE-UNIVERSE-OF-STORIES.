@@ -160,7 +160,25 @@
       terms.every(t=>(x.title+' '+x.note+' '+label(x.kind)).toLowerCase().includes(t)));
     if (s.order === 1) picks.sort((a,b) => a.title.localeCompare(b.title));
     if (s.order === 2) picks.reverse();
+    if(s.bookOrder && (s.filter==='All'||s.filter==='Book')) {
+      const books=picks.filter(x=>x.kind==='Book').sort((a,b)=>
+        (s.bookOrder.get(a.key)??Infinity)-(s.bookOrder.get(b.key)??Infinity));
+      let i=0;
+      return picks.map(x=>x.kind==='Book'?books[i++]:x);
+    }
     return picks;
+  }
+  function shuffleBooks(s) {
+    const books=visible(s).filter(x=>x.kind==='Book');
+    if(books.length<2) return;
+    const first=books[0];
+    for(let i=books.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [books[i],books[j]]=[books[j],books[i]];
+    }
+    if(books[0]===first) [books[0],books[1]]=[books[1],books[0]];
+    s.bookOrder=new Map(books.map((book,i)=>[book.key,i]));
+    s.page=0;
   }
   function candidates(s, last) {
     return visible(s).filter(x=>x.key!==last && (s.section===2 || !x.done));
@@ -289,8 +307,10 @@
   function tools(s) {
     const tabs = kinds.map(kind=>`<button data-do="filter" data-id="${kind}" aria-pressed="${s.filter===kind}">
       ${s.i===0 ? icon(kind):''}${kind==='All' && s.i!==0 ? (s.i===1?'All':'All notes') : label(kind)}</button>`).join('');
-    const sort = `<label class="wl-picker wl-sort">${icon('sort')}<span>${['Recently added','Title A–Z','Oldest first'][s.order]}</span>
-      <select data-choose="order" aria-label="Sort collection">${['Recently added','Title A–Z','Oldest first'].map((k,j)=>`<option value="${j}" ${s.order===j?'selected':''}>${k}</option>`).join('')}</select></label>`;
+    const mixed=s.bookOrder && (s.filter==='All'||s.filter==='Book');
+    const orders=['Recently added','Title A–Z','Oldest first'];
+    const sort = `<label class="wl-picker wl-sort">${icon('sort')}<span>${mixed?'Books shuffled':orders[s.order]}</span>
+      <select data-choose="order" aria-label="Sort collection">${mixed?'<option disabled selected>Books shuffled</option>':''}${orders.map((k,j)=>`<option value="${j}" ${!mixed&&s.order===j?'selected':''}>${k}</option>`).join('')}</select></label>`;
     return `<div class="wl-tools">${s.i===1?`<h2>${s.section?navLabels(s)[s.section]:'Our collection'}</h2>`:''}
       <div class="wl-tabs" role="group" aria-label="Type of story">${tabs}</div>
       <div class="wl-find-tools"><button data-do="search" aria-label="Search" aria-expanded="${s.searching}">${icon('search')}<span>Search</span></button>${s.i!==1?sort:''}</div></div>
@@ -309,6 +329,14 @@
       <span class="wl-caption">${s.i===2 ? meta+caption+note : caption+meta}</span>
     </button>${favorite(x)}</article>`;
   }
+  function categoryHead(s,kind,count,seeAll) {
+    return `<div class="wl-category-head"><h2>${icon(kind)}${label(kind)} <small>${count}</small></h2>
+      <div class="wl-book-actions">
+        ${kind==='Book'&&count>1?`<button class="wl-text" data-do="mix-books" aria-label="Shuffle books" title="Shuffle books">${icon('shuffle')}<span>Shuffle</span></button>
+          ${s.bookOrder?`<button class="wl-text" data-do="restore-books" aria-label="Restore book order" title="Restore book order">${icon('close')}</button>`:''}`:''}
+        ${seeAll?`<button class="wl-text" data-do="filter" data-id="${kind}">See all ${icon('next')}</button>`:''}
+      </div></div>`;
+  }
   function collection(s,picks) {
     if(s.query.trim()&&!picks.length) return `<div class="wl-empty"><p>No matches in this section.</p><button data-do="clear-search" class="wl-btn wl-soft">Clear search</button></div>`;
     if(s.filter==='All' && picks.length) {
@@ -316,8 +344,7 @@
         const group=picks.filter(x=>x.kind===kind);
         if(!group.length) return '';
         return `<section class="wl-category" aria-label="${label(kind)}">
-          <div class="wl-category-head"><h2>${icon(kind)}${label(kind)} <small>${group.length}</small></h2>
-          ${group.length>6?`<button class="wl-text" data-do="filter" data-id="${kind}">See all ${icon('next')}</button>`:''}</div>
+          ${categoryHead(s,kind,group.length,group.length>6)}
           <div class="wl-grid">${group.slice(0,6).map(x=>tile(x,s)).join('')}</div>
         </section>`;
       }).join('');
@@ -332,7 +359,8 @@
         s.section===1 ? 'Tap a heart to save a favorite here.' : s.section===2 ? 'Your finished stories will go here.' : 'Your shelf is empty';
       return `<div class="wl-empty">${!shelf.length?letter:''}<p>${message}</p><button class="wl-btn wl-soft" data-do="${shelf.length?'home':'add'}">${shelf.length?'See all picks':icon('plus')+'Add your first pick'}</button></div>`;
     }
-    return `<div class="wl-grid">${rows.map(x=>tile(x,s)).join('')}</div>${count<2?'':`<div class="wl-pager">
+    const head=s.filter==='Book'?`<div class="wl-category wl-books-heading">${categoryHead(s,'Book',picks.length,false)}</div>`:'';
+    return `${head}<div class="wl-grid">${rows.map(x=>tile(x,s)).join('')}</div>${count<2?'':`<div class="wl-pager">
       <button data-do="page" data-id="-1" aria-label="Previous page" ${s.page===0?'disabled':''}>${icon('back')}</button>
       ${s.page+1} / ${count}<button data-do="page" data-id="1" aria-label="Next page" ${s.page+1===count?'disabled':''}>${icon('next')}</button></div>`}`;
   }
@@ -476,7 +504,7 @@
     }
     if(action==='shuffle'||action==='filter')
       enter(s.el.querySelector('.wl-spot'),direction*14,6);
-    if(!['section','home','page','filter','order','search','clear-search'].includes(action)) return;
+    if(!['section','home','page','filter','order','search','clear-search','mix-books','restore-books'].includes(action)) return;
     const groups=s.el.querySelectorAll('.wl-results :is(.wl-category-head,.wl-tile,.wl-category-add,.wl-empty,.wl-pager)');
     Array.from(groups).slice(0,14).forEach((node,i)=>enter(node,direction*14,direction?0:10,Math.min(i,5)*22));
   }
@@ -503,6 +531,7 @@
     target?.focus({preventScroll:true});
   }
   function reset(s) {
+    s.bookOrder=null;
     s.query='';s.searching=false;
     s.section = s.page = s.order = 0;
     s.filter = 'All';
@@ -636,6 +665,8 @@
       case 'filter': s.filter=id; s.page=0; break;
       case 'page': s.page+=Number(id); break;
       case 'shuffle': s.feature=randomPick(s,s.feature)?.key; break;
+      case 'mix-books': shuffleBooks(s); break;
+      case 'restore-books': s.bookOrder=null; s.page=0; focus='[data-do=mix-books]'; break;
       case 'search': case 'clear-search':
         s.searching=action==='clear-search'||!s.searching;
         s.query='';s.page=0;
@@ -772,6 +803,7 @@
           });
         });
       } else if (e.target.dataset.choose==='order') {
+        s.bookOrder=null;
         s.order=Number(e.target.value); s.page=0;
         update(s,false,'[data-choose="order"]');
         glide(s,'order');

@@ -218,6 +218,16 @@
 .wl .wl-category .wl-grid {min-height:0}
 .wl .wl-category-head,.wl .wl-category h2,.wl .wl-find-tools,.wl .wl-search {display:flex;align-items:center;gap:12px}
 .wl .wl-category-head {justify-content:space-between;margin-bottom:16px}
+.wl .wl-category.wl-books-heading {margin:0}
+.wl .wl-book-actions {display:flex;align-items:center;gap:clamp(4px,1cqw,16px)}
+.wl .wl-book-actions button {min-height:40px;min-width:36px;white-space:nowrap}
+.wl .wl-book-actions [data-do=mix-books] {background:var(--wl-soft);color:var(--wl-tone);border-radius:24px;padding:8px 14px}
+.wl .wl-book-actions [data-do=mix-books]:hover {background:var(--wl-accent);color:var(--wl-on)}
+@container (max-width:400px) {
+  .wl .wl-book-actions [data-do=mix-books] span {display:none}
+  .wl .wl-book-actions [data-do=mix-books] {padding:8px;width:40px}
+  .wl .wl-category-head {gap:4px;flex-wrap:wrap}
+}
 .wl .wl-category h2 {font:400 clamp(23px,2.2cqw,32px)/1.2 var(--wl-serif);gap:9px}
 .wl-night .wl-category h2 {font:700 clamp(20px,2cqw,28px)/1.2 var(--wl-sans)}
 .wl .wl-category h2 .wl-icon {color:var(--wl-tone);width:.88em;height:.88em}
