@@ -139,7 +139,7 @@ const library = (() => {
         const failed=rejected.has(slot);
         const data=failed?null:meta[slot];
         name.textContent=data?.name || original[0];
-        hint.textContent=failed?'Try again or dismiss with ×':data ? bytes(data.size)+' · Click to replace' : original[1];
+        hint.textContent=failed?'Try again or dismiss with ×':data?.remote?'Visible to everyone · Click to replace':data ? bytes(data.size)+' · Click to replace' : original[1];
         clear.hidden=!data&&!failed;
         clear.setAttribute('aria-label',failed?'Dismiss failed selection':clearLabel);
         el.classList.toggle('wl-attached',!!data);
@@ -211,6 +211,20 @@ const library = (() => {
       return {meta,writes};
     };
   }
+  async function thumbnail(file) {
+    const image=await createImageBitmap(file);
+    const canvas=document.createElement('canvas');
+    try {
+      const scale=Math.min(1,960/Math.max(image.width,image.height));
+      canvas.width=Math.max(1,Math.round(image.width*scale));
+      canvas.height=Math.max(1,Math.round(image.height*scale));
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fffaf3';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not create the thumbnail.')),'image/jpeg',.9));
+    } finally { image.close(); }
+  }
   function covers(el) {
     const urls=[];
     let disposed=false;
@@ -230,5 +244,5 @@ const library = (() => {
     }
     return ()=>{disposed=true;urls.forEach(url=>URL.revokeObjectURL(url));};
   }
-  return {load,commit,read,controls,attach,covers,bytes,errorText};
+  return {load,commit,read,controls,attach,covers,thumbnail,bytes,errorText};
 })();

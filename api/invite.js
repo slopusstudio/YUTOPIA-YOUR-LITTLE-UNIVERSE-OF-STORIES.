@@ -69,7 +69,7 @@ module.exports = async (req,res)=>{
     if(status) return res.json({configured:!!ticket});
     if(!ticket) return fail(503,'The owner needs to enable homepage uploads in Admin.');
     const invite=open(ticket);
-    const formats={mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime',pdf:'application/pdf',txt:'text/plain',epub:'application/epub+zip'};
+    const formats={mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime',pdf:'application/pdf',txt:'text/plain',epub:'application/epub+zip',jpg:'image/jpeg'};
     const keyed=typeof uploadKey==='string' && /^[a-f0-9-]{36}$/.test(uploadKey);
     if(shareId) {
       if(typeof shareId!=='string'||!/^[-\w]{10,160}$/.test(shareId)) return fail(400,'Invalid upload.');
@@ -90,6 +90,7 @@ module.exports = async (req,res)=>{
       if(!shared.ok) return fail(502,'Upload saved. Google could not enable viewing. Retry Save.');
       return res.json({shared:true});
     }
+    if(type==='image/jpeg' && size>4*1024*1024) return fail(400,'Cover thumbnail is too large.');
     if(typeof name!=='string'||name.length>255||!name.includes('.')||!type||formats[name.split('.').pop().toLowerCase()]!==type||
        !Number.isSafeInteger(size)||size<1) return fail(400,'Choose a supported video or book.');
     const tokens=await exchange({grant_type:'refresh_token',refresh_token:invite.refresh});

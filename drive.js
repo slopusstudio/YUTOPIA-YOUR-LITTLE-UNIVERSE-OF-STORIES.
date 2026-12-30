@@ -122,6 +122,7 @@ const drive = (() => {
   }
   // The existing shelf endpoint round-trips notes. Store only a private file reference.
   const marker=/(?:^|\n)\[YUTOPIA Drive:([A-Za-z0-9_-]{10,160})\]$/;
+  const coverMarker=/(?:^|\n)\[YUTOPIA Cover:([A-Za-z0-9_-]{10,160})\]$/;
   const titleMarker=/ \[D:([A-Za-z0-9_-]{10,160})\]$/;
   function unpack(row,local) {
     const note=row.note||'';
@@ -129,13 +130,16 @@ const drive = (() => {
     const short=row.title.match(titleMarker);
     const restored=note.length===320 && valid(local?.driveId) && local.note===note && local.title===row.title;
     const urlId=row.file_url?.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{10,160})(?:\/|$)/)?.[1];
-    return {title:row.title.replace(titleMarker,''),note:note.replace(marker,''),
+    const body=note.replace(marker,'');
+    const coverId=body.match(coverMarker)?.[1];
+    return {title:row.title.replace(titleMarker,''),note:body.replace(coverMarker,''),coverId,
+      cover:coverId?{name:'Shared cover',remote:true}:local?.cover?.remote?undefined:local?.cover,
       driveId:match?.[1]||short?.[1]||urlId||(restored?local.driveId:undefined)};
   }
   function pack(item) {
-    const {title,note,driveId}=item;
-    if(!valid(driveId)) return {title,note};
-    return {title,note:note+'\n[YUTOPIA Drive:'+driveId+']'};
+    const {title,note,driveId,coverId}=item;
+    return {title,note:note+(valid(coverId)?'\n[YUTOPIA Cover:'+coverId+']':'')+
+      (valid(driveId)?'\n[YUTOPIA Drive:'+driveId+']':'')};
   }
   return {connect,disconnect,connected,invite,upload,share,pack,unpack,valid};
 })();

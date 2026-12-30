@@ -167,9 +167,11 @@
     return choices[Math.floor(Math.random()*choices.length)];
   }
   function poster(x) {
-    if (x.cover && fileReady) return `<span class="wl-art wl-custom wl-image" aria-hidden="true">${icon('picture')}<img data-cover="${x.key}" alt=""></span>`;
+    if (x.cover && !x.cover.remote && fileReady) return `<span class="wl-art wl-custom wl-image" aria-hidden="true">${icon('picture')}<img data-cover="${x.key}" alt=""></span>`;
+    const thumb=drive.valid(x.coverId)?x.coverId:x.driveId;
+    const image=drive.valid(thumb)?`<img class="wl-thumb" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=${thumb}&amp;sz=w640" alt="">`:'';
     const design = (x.key + formats.indexOf(x.kind)) % 3;
-    return `<span class="wl-art wl-custom tone-${design}" aria-hidden="true">${icon('sparkle')}<b>${esc(x.title)}</b>${icon(x.kind)}</span>`;
+    return `<span class="wl-art wl-custom tone-${design}" aria-hidden="true">${icon('sparkle')}<b>${esc(x.title)}</b>${icon(x.kind)}${image}</span>`;
   }
   const profileKey='yutopia.profiles.v1';
   let profiles=['Yukti'], active=0;
@@ -323,7 +325,7 @@
         <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
-      ${online?`<p class="wl-local">Anyone with the link can view or download your file. Only upload files you can share publicly. Titles and notes are public. Covers stay on this device.</p>
+      ${online?`<p class="wl-local">Saving shares your cover, title and note with everyone. Anyone with the link can view or download your file.</p>
         ${admin&&drive.connected()&&x?.driveId?'<button type="button" class="wl-text" data-do="unlink">Unlink Drive file on save</button>':''}`:
         fileReady?'<p class="wl-local">Files stay in this browser on this device. Keep your originals.</p>':''}
       <p class="wl-status" role="alert"></p>
@@ -614,7 +616,24 @@
     const blob=attachments.writes?.[slot];
     const cloud=online;
     if (s.panel.unlink || blob) delete entry.driveId;
-    const upload=cloud && entry.file && blob ? async status=>{
+    const coverSlot='cover:'+key;
+    const coverBlob=attachments.writes?.[coverSlot];
+    if(coverBlob===null) delete entry.coverId;
+    const shareCover=cloud && fileReady && entry.cover && !entry.cover.remote && (coverBlob || !entry.coverId);
+    const upload=cloud && (shareCover || blob) ? async status=>{
+      if(shareCover) {
+        const source=coverBlob || await library.read(coverSlot);
+        if(!source) throw new Error('Choose the cover again or remove it to continue.');
+        if(!s.panel.coverSent || s.panel.coverSent.source!==coverBlob){
+          status.textContent='Preparing shared cover…';
+          const thumb=await library.thumbnail(source);
+          s.panel.coverSent={source:coverBlob,...await drive.upload(thumb,'YUTOPIA-cover.jpg',status)};
+        }
+        if(!s.panel.coverSent.shared) await drive.share(s.panel.coverSent);
+        entry.coverId=s.panel.coverSent.id;
+        entry.cover={name:'Shared cover',remote:true};
+      }
+      if(!blob) return;
       const file=blob || await library.read(slot);
       if (!file) throw new Error('Please choose the file again.');
       if (s.panel.sent?.file!==file) {
@@ -641,6 +660,9 @@
     });
   }
   function wire(s) {
+    s.el.addEventListener('error',event=>{
+      if(event.target.classList?.contains('wl-thumb')) event.target.remove();
+    },true);
     s.el.addEventListener('click',e=>{
       if (e.target.classList.contains('wl-shade')) s.el.querySelector('.wl-x').click();
       const button=e.target.closest('button[data-do]');
