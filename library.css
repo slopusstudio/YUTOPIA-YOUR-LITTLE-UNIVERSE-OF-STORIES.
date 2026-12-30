@@ -102,3 +102,16 @@
 .wl .wl-owner h1 {font-size:clamp(26px,4vw,44px)}
 .wl .wl-owner .wl-main {margin-left:0}
 .wl .wl-owner .wl-owner-message:empty {display:none}
+.wl .wl-dialog:has(.wl-preview) {width:min(100%,1180px);padding:clamp(12px,2vw,24px);border-radius:20px}
+.wl .wl-dialog:has(.wl-reading) {background:linear-gradient(135deg,#fffaf1,#f5e9db);color:#412e29;--wl-tone:#944935}
+.wl .wl-dialog:has(.wl-cinema) {background:radial-gradient(ellipse at top,#302639,#100f19 78%);color:#fff7ed;--wl-tone:#ffcfac}
+.wl .wl-preview-title {min-width:0;flex:1;text-align:center}
+.wl .wl-preview-title small {font:700 10px/1.5 system-ui;letter-spacing:.18em;text-transform:uppercase;color:var(--wl-tone)}
+.wl .wl-preview-title h2 {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit;margin:0;font:normal clamp(19px,2.4vw,29px)/1.25 Georgia,serif}
+.wl .wl-preview .wl-text {color:var(--wl-tone)}
+.wl .wl-preview .wl-reader-footer {color:inherit;font-size:12px;opacity:.85}
+.wl .wl-preview iframe {height:70dvh;background:#222;border:0;box-shadow:0 4px 16px #160c101c}
+.wl .wl-cinema iframe {background:black;aspect-ratio:16/9;height:auto;max-height:69dvh}
+.wl .wl-dialog.wl-expanded {width:100%;max-height:100dvh;padding:8px}
+.wl .wl-expanded .wl-preview iframe {height:78dvh;max-height:none}
+@media(max-width:560px){.wl .wl-preview-title small{letter-spacing:.06em;font-size:8px}.wl .wl-preview .wl-line{gap:6px}}

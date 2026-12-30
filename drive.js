@@ -128,12 +128,7 @@ const drive = (() => {
   function pack(item) {
     const {title,note,driveId}=item;
     if(!valid(driveId)) return {title,note};
-    // The deployed Worker caps notes at 320 and titles at 80 characters.
-    const withLink=note+'\n[YUTOPIA Drive:'+driveId+']';
-    if(withLink.length<=320) return {title,note:withLink};
-    const withId=title+' [D:'+driveId+']';
-    if(withId.length<=80) return {title:withId,note};
-    throw new Error('Shorten the note by '+(withLink.length-320)+' characters to save the file link. Your file is already uploaded.');
+    return {title,note:note+'\n[YUTOPIA Drive:'+driveId+']'};
   }
   return {connect,disconnect,connected,invite,upload,pack,unpack,valid};
 })();

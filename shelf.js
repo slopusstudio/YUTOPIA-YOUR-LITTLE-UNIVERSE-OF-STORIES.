@@ -276,7 +276,7 @@
         ${x.file ? `<div class="wl-file-info">${esc(x.file.name)} · ${library.bytes(x.file.size)}</div>`:''}
         <div class="wl-line">
           ${x.file?`<button data-do="read" class="wl-btn wl-main">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+(x.kind==='Series'?'Play episode':'Play movie')}</button>`:''}
-          ${drive.valid(x.driveId)?`<a class="wl-btn wl-main" target="_blank" rel="noopener noreferrer" href="https://drive.google.com/file/d/${x.driveId}/view">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+'Watch on Drive'}</a>`:''}
+          ${drive.valid(x.driveId)?`<button data-do="preview" class="wl-btn wl-main">${x.kind==='Book'?icon('Book')+'Read book':icon('play')+(x.kind==='Series'?'Watch episode':'Watch movie')}</button>`:''}
           ${x.kind==='Book'&&!x.file&&!x.driveId&&fileReady?`<button data-do="edit" class="wl-btn wl-main">${icon('upload')}Attach PDF or book</button>`:''}
           <button data-do="done" class="wl-btn ${x.done||x.file||x.driveId?'wl-soft':'wl-main'}" aria-pressed="${!!x.done}">${icon('tick')}${x.done?'Finished':x.kind==='Book'?'Mark as read':'Mark as watched'}</button>
           ${favorite(x)}
@@ -286,9 +286,26 @@
         ${x.note ? `<p class="wl-message">${esc(x.note)}</p>`:''}
       </div></div>`;
   }
+  function preview(s,x) {
+    const book=x.kind==='Book';
+    return `<div class="wl-reader wl-preview ${book?'wl-reading':'wl-cinema'}">
+      <div class="wl-line">
+        <button class="wl-text" data-do="back">${icon('back')}Back</button>
+        <div class="wl-preview-title"><small>YUTOPIA &nbsp; ✦ &nbsp; ${book?'Reading room':'Movie night'}</small>
+        <h2 id="wl-dialog-${s.i}">${esc(x.title)}</h2></div>
+        <button class="wl-text" data-do="expand" aria-label="Fullscreen" title="Fullscreen">
+          <svg class="wl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg>
+        </button>
+      </div>
+      <div class="wl-display"><iframe title="${esc(x.title)}" src="https://drive.google.com/file/d/${x.driveId}/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
+      <div class="wl-reader-footer"><span>${book?'Private book':'Private video'}? Use an account with viewing access.</span>
+      <button class="wl-text" data-do="retry">Reload</button></div>
+    </div>`;
+  }
   function panel(s) {
     const x = get(s.panel.key);
     const content = s.panel.mode==='edit' ? editor(s,x) :
+      s.panel.mode==='preview' && drive.valid(x.driveId) ? preview(s,x) :
       s.panel.mode==='read' ? `<div class="wl-reader">
         <div class="wl-line"><button class="wl-text" data-do="back">${icon('back')}Back</button>
         <h2 id="wl-dialog-${s.i}">${esc(x.title)}</h2></div>
@@ -433,7 +450,15 @@
         return;
       }
       case 'back': s.panel.mode='view'; break;
-      case 'read': case 'edit': case 'remove': s.panel.mode=action; break;
+      case 'expand': {
+        const frame=s.el.querySelector('.wl-preview iframe');
+        const fallback=()=>frame.closest('.wl-dialog').classList.toggle('wl-expanded');
+        if(frame.requestFullscreen) frame.requestFullscreen().catch(fallback);
+        else fallback();
+        return;
+      }
+      case 'retry': break;
+      case 'preview': case 'read': case 'edit': case 'remove': s.panel.mode=action; break;
       case 'confirm': {
         const picks=shelf.filter(x=>x.key!==item.key);
         const writes={['file:'+item.key]:null,['cover:'+item.key]:null};
