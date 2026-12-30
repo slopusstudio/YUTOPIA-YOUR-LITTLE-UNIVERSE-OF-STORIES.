@@ -49,11 +49,20 @@
         // The local shelf remains available if the API is temporarily unreachable.
       }
     }
-    if(entrance) await entrance;
+    if(entrance) {
+      await entrance;
+      if(document.startViewTransition) {
+        const transition=document.startViewTransition(()=>{renderAll();});
+        await transition.updateCallbackDone;
+        return;
+      }
+      const welcome=screens[0].el.querySelector('.wl-welcome');
+      await welcome.animate([{opacity:1},{opacity:0}],{duration:350,easing:'ease-in'}).finished;
+    }
     renderAll();
     if(entrance) screens[selected].el.querySelector('.wl-board')?.animate?.(
-      [{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
-      {duration:310,easing:'ease-out'});
+      [{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:680,easing:'cubic-bezier(.2,.75,.22,1)'});
   }
   async function syncRemote(previous, next) {
     if (!online) return;
@@ -468,7 +477,8 @@
               `<i style="--dx:${(i-2)*33}px;--dy:${-84+Math.abs(i-2)*20}px">${shape}</i>`).join('');
             button.append(burst);
             s.el.querySelector('.wl-welcome-card').classList.add('wl-entering');
-            entrance=new Promise(resolve=>setTimeout(resolve,720));
+            entrance=button.querySelector('.wl-avatar').getAnimations()
+              .find(animation=>animation.animationName==='wl-hop')?.finished.catch(()=>{});
           }
           status.textContent='Opening your shelf…';
           start(entrance).then(()=>screens[selected].el.querySelector('[data-do=profiles]')?.focus({preventScroll:true}))

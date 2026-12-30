@@ -120,7 +120,7 @@
 .wl .wl-identity {display:flex;align-items:center;gap:7px;white-space:nowrap}
 .wl .wl-avatar {width:36px;height:36px;flex:none}
 .wl-avatar .wl-wink {opacity:0}
-.wl-avatar .wl-eye,.wl-avatar .wl-wink {transform-origin:31px 28px;transition:transform 95ms ease,opacity 65ms ease}
+.wl-avatar .wl-eye,.wl-avatar .wl-wink {transform-origin:31px 28px;transition:transform .22s ease,opacity .16s ease}
 .wl button:is(:hover,:focus-visible,:active) .wl-eye {opacity:0;transform:scaleY(.1)}
 .wl button:is(:hover,:focus-visible,:active) .wl-wink {opacity:1}
 @media (prefers-reduced-motion:reduce) {
@@ -181,20 +181,31 @@
 .wl .wl-hop {position:relative}
 .wl .wl-hop .wl-eye {opacity:0}
 .wl .wl-hop .wl-wink {opacity:1}
-.wl-hop .wl-avatar {transform-origin:50% 95%;animation:wl-hop .62s ease-in-out}
+.wl-hop .wl-avatar {transform-origin:50% 95%;animation:wl-hop 1.04s cubic-bezier(.38,0,.3,1)}
 .wl-burst {position:absolute;inset:28% 50% auto;pointer-events:none}
-.wl-burst i {position:absolute;color:#dc4461;font:22px/1 Georgia,serif;animation:wl-float .54s .11s both}
+.wl-burst i {position:absolute;color:#dc4461;font:22px/1 Georgia,serif;animation:wl-float .88s .17s cubic-bezier(.2,.62,.35,1) both}
 .wl-burst i:nth-child(even) {color:#e39a32;font-size:28px}
-.wl-entering {animation:wl-depart .21s .51s both}
-.wl .wl-entering .wl-status {position:absolute;left:0;right:0}
+.wl .wl-entering .wl-status {position:absolute;left:0;right:0;animation:wl-appear .4s 1.5s backwards}
 @keyframes wl-hop {
-  18% {transform:scale(1.1,.85)}
-  46% {transform:translateY(-24px) rotate(-12deg) scale(.96,1.06)}
-  77% {transform:scale(1.09,.91) rotate(5deg)}
+  16% {transform:scale(1.05,.93)}
+  47% {transform:translateY(-19px) rotate(-8deg) scale(.98,1.04)}
+  79% {transform:scale(1.04,.96) rotate(2deg)}
 }
 @keyframes wl-float {
   from {opacity:0;transform:scale(.2)}
   30% {opacity:1}
   to {opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.25) rotate(14deg)}
 }
-@keyframes wl-depart {to {opacity:.55;transform:scale(.97)}}
+@keyframes wl-appear {from {opacity:0}}
+@keyframes wl-arrive {from {opacity:0;transform:translateY(14px) scale(.99)}}
+@keyframes wl-depart {to {opacity:0;transform:scale(1.035)}}
+@media (prefers-reduced-motion:no-preference) {
+  ::view-transition-old(root) {animation:wl-depart .76s cubic-bezier(.42,0,.3,1) both}
+  ::view-transition-new(root) {animation:wl-arrive .85s cubic-bezier(.25,.65,.22,1) both}
+  .wl-welcome-card {animation:wl-arrive .8s cubic-bezier(.2,.75,.24,1)}
+  .wl .wl-shade {animation:wl-appear .32s ease-out}
+  .wl .wl-dialog {animation:wl-arrive .42s cubic-bezier(.2,.75,.24,1)}
+  .wl button,.wl .wl-art,.wl .wl-tile {
+    transition:transform .44s cubic-bezier(.2,.75,.24,1),background-color .36s,color .36s,box-shadow .46s,filter .35s;
+  }
+}
