@@ -8,7 +8,7 @@
   const formats = ['Movie', 'Series', 'Book'];
   const kinds = ['All', ...formats];
   const screens = [...root.querySelectorAll('.wl')].map((el,i) => ({
-    el, i, section: 0, filter: 'All', order: 0, page: 0, feature: 0, panel: null,
+    el, i, section: 0, filter: 'All', order: 0, page: 0, feature: 0, panel: null, query:'', searching:false,
     radius: [10,7,3][i], showNotes: true
   }));
   let shelf = [];
@@ -120,6 +120,7 @@
   }
 
   const strokes = {
+    search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
     upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
     picture:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/>',
     play:'<path d="M6 4v16l14-8Z" fill="currentColor"/>',
@@ -153,8 +154,10 @@
   const label = type => ({All:'All picks', Movie:'Movies', Series:'Series', Book:'Books'})[type];
   const navLabels = s => [['Our shelf','Discover','Our notes'][s.i], 'Favorites', 'Finished','Uploads'];
   function visible(s) {
+    const terms=s.query.trim().toLowerCase().split(/\s+/);
     const picks = shelf.filter(x => (s.section === 0 || (s.section === 1 ? x.favorite : s.section === 3 ? x.file || x.driveId : x.done)) &&
-      (s.filter === 'All' || x.kind === s.filter));
+      (s.filter === 'All' || x.kind === s.filter) &&
+      terms.every(t=>(x.title+' '+x.note+' '+label(x.kind)).toLowerCase().includes(t)));
     if (s.order === 1) picks.sort((a,b) => a.title.localeCompare(b.title));
     if (s.order === 2) picks.reverse();
     return picks;
@@ -286,7 +289,9 @@
     const sort = `<label class="wl-picker wl-sort">${icon('sort')}<span>${['Recently added','Title A–Z','Oldest first'][s.order]}</span>
       <select data-choose="order" aria-label="Sort collection">${['Recently added','Title A–Z','Oldest first'].map((k,j)=>`<option value="${j}" ${s.order===j?'selected':''}>${k}</option>`).join('')}</select></label>`;
     return `<div class="wl-tools">${s.i===1?`<h2>${s.section?navLabels(s)[s.section]:'Our collection'}</h2>`:''}
-      <div class="wl-tabs" role="group" aria-label="Type of story">${tabs}</div>${s.i!==1?sort:''}</div>`;
+      <div class="wl-tabs" role="group" aria-label="Type of story">${tabs}</div>
+      <div class="wl-find-tools"><button data-do="search" aria-label="Search" aria-expanded="${s.searching}">${icon('search')}<span>Search</span></button>${s.i!==1?sort:''}</div></div>
+      ${s.searching?`<div class="wl-search" role="search">${icon('search')}<input name="query" type="search" autocomplete="off" aria-label="Search titles and notes" placeholder="Search titles and notes…" value="${esc(s.query)}"><button data-do="search" aria-label="Close search">${icon('close')}</button></div>`:''}`;
   }
   function favorite(x) {
     return `<button data-do="heart" data-id="${x.key}" class="wl-heart"
@@ -302,6 +307,19 @@
     </button>${favorite(x)}</article>`;
   }
   function collection(s,picks) {
+    if(s.query.trim()&&!picks.length) return `<div class="wl-empty"><p>No matches in this section.</p><button data-do="clear-search" class="wl-btn wl-soft">Clear search</button></div>`;
+    if(s.filter==='All' && (picks.length || s.section===0)) {
+      return ['Book','Movie','Series'].map(kind=>{
+        const group=picks.filter(x=>x.kind===kind);
+        if(!group.length && (s.query.trim() || s.section!==0)) return '';
+        return `<section class="wl-category" aria-label="${label(kind)}">
+          <div class="wl-category-head"><h2>${icon(kind)}${label(kind)} <small>${group.length}</small></h2>
+          ${group.length>6?`<button class="wl-text" data-do="filter" data-id="${kind}">See all ${icon('next')}</button>`:''}</div>
+          ${group.length?`<div class="wl-grid">${group.slice(0,6).map(x=>tile(x,s)).join('')}</div>`:
+          `<button class="wl-category-add" data-do="add" data-id="${kind}">${icon('plus')}Add ${kind==='Series'?'a series':'a '+kind.toLowerCase()}</button>`}
+        </section>`;
+      }).join('');
+    }
     const count = Math.ceil(picks.length/6);
     s.page = Math.max(0,Math.min(s.page,count-1));
     const rows = picks.slice(s.page*6,s.page*6+6);
@@ -322,7 +340,7 @@
       ${fileReady?library.controls(icon):standalone?'<p role="alert">File storage is unavailable. Allow site storage to attach a movie or book.</p>':''}
       <div class="wl-fields">
         <label>Title<input name="title" required maxlength="80" value="${esc(x?.title||'')}" placeholder="Movie, series or book title"></label>
-        <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
+        <label>Type<select name="kind">${formats.map(k=>`<option ${(x?.kind||s.panel.kind||s.filter)===k?'selected':''}>${k}</option>`).join('')}</select></label>
       </div>
       <label>Your note<textarea name="note" rows="2" maxlength="320" placeholder="I picked this because…">${esc(x?.note||'')}</textarea></label>
       ${online?`<p class="wl-local">Saving shares your cover, title and note with everyone. Anyone with the link can view or download your file.</p>
@@ -396,7 +414,7 @@
     if (s.panel && s.panel.key!==undefined && !get(s.panel.key)) s.panel=null;
     s.el.innerHTML = `<div class="wl-board">
       <div class="wl-base" ${s.panel?'inert':''}>
-        ${header(s)}${hero(s,picks)}${tools(s)}${collection(s,picks)}
+        ${header(s)}${hero(s,picks)}${tools(s)}<div class="wl-results" aria-live="polite">${collection(s,picks)}</div>
       </div>${s.panel?panel(s):''}
       ${s.panel?'':'<p class="wl-status" role="alert"></p>'}</div>`;
     s.el.querySelectorAll('button,select').forEach(el=>el.classList.add('cursor-interaction'));
@@ -427,6 +445,7 @@
     }
   }
   function reset(s) {
+    s.query='';s.searching=false;
     s.section = s.page = s.order = 0;
     s.filter = 'All';
   }
@@ -555,7 +574,12 @@
       case 'filter': s.filter=id; s.page=0; break;
       case 'page': s.page+=Number(id); break;
       case 'shuffle': s.feature=randomPick(s,s.feature)?.key; break;
-      case 'add': s.panel={mode:'edit', source}; break;
+      case 'search': case 'clear-search':
+        s.searching=action==='clear-search'||!s.searching;
+        s.query='';s.page=0;
+        focus=s.searching?'[name=query]':'[data-do=search]';
+        break;
+      case 'add': s.panel={mode:'edit',source,kind:id}; break;
       case 'open': s.panel={mode:'view',key:item.key,source}; break;
       case 'surprise': case 'again': {
         const x=randomPick(s,s.panel?.key);
@@ -679,8 +703,25 @@
         update(s,false,'[data-choose="order"]');
       }
     });
-    s.el.addEventListener('input',e=>{ if(e.target.name==='title') e.target.setCustomValidity(''); });
+    s.el.addEventListener('input',e=>{
+      if(e.target.name==='title') e.target.setCustomValidity('');
+      if(e.target.name!=='query') return;
+      s.query=e.target.value;
+      s.page=0;
+      const picks=visible(s);
+      s.el.querySelector('.wl-results').innerHTML=collection(s,picks);
+      if(s.i===1&&!admin) s.el.querySelector('.wl-film').outerHTML=hero(s,picks);
+      const surprise=s.el.querySelector('[data-do=surprise]');
+      if(surprise) surprise.disabled=!candidates(s).length;
+      s.disposeCovers?.();
+      if(fileReady) s.disposeCovers=library.covers(s.el);
+    });
     s.el.addEventListener('keydown',e=>{
+      if(e.target.name==='query'&&e.key==='Escape'){
+        e.preventDefault();
+        s.el.querySelector('[data-do=search]').click();
+        return;
+      }
       if(e.target.name==='profile' && !s.panel){
         if(e.key==='Enter'&&!e.isComposing) s.el.querySelector('[data-do=create-profile]').click();
         if(e.key==='Escape') s.el.querySelector('[data-do=welcome-add]').click();

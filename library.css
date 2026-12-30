@@ -210,3 +210,36 @@
     transition:transform .44s cubic-bezier(.2,.75,.24,1),background-color .36s,color .36s,box-shadow .46s,filter .35s;
   }
 }
+.wl .wl-category {margin:0 0 clamp(25px,3.6cqw,52px)}
+.wl .wl-category .wl-grid {min-height:0}
+.wl .wl-category-head,.wl .wl-category h2,.wl .wl-find-tools,.wl .wl-search {display:flex;align-items:center;gap:12px}
+.wl .wl-category-head {justify-content:space-between;margin-bottom:16px}
+.wl .wl-category h2 {font:400 clamp(23px,2.2cqw,32px)/1.2 var(--wl-serif);gap:9px}
+.wl-night .wl-category h2 {font:700 clamp(20px,2cqw,28px)/1.2 var(--wl-sans)}
+.wl .wl-category h2 .wl-icon {color:var(--wl-tone);width:.88em;height:.88em}
+.wl .wl-category h2 small {font:650 13px/1 var(--wl-sans);color:var(--wl-tone);background:var(--wl-soft);padding:5px 9px;border-radius:20px}
+.wl .wl-category-add {width:100%;padding:18px;border-radius:14px;border:1px dashed var(--wl-edge);color:var(--wl-tone);font-weight:600}
+.wl .wl-category-add:hover,.wl .wl-find-tools button:hover,.wl .wl-find-tools button[aria-expanded=true] {background:var(--wl-soft)}
+.wl .wl-find-tools {gap:6px;flex:none}
+.wl .wl-find-tools button,.wl .wl-search button {min-height:36px;min-width:36px;padding:0 10px;border-radius:22px;font-weight:600;color:var(--wl-tone)}
+.wl .wl-search {border:1px solid var(--wl-edge);border-radius:30px;padding:5px 7px 5px 16px;margin-bottom:24px;color:var(--wl-tone)}
+.wl .wl-search:focus-within {border-color:var(--wl-tone)}
+.wl .wl-search input {flex:1;font-size:16px;color:var(--wl-ink);outline:none}
+.wl .wl-search input::placeholder {color:var(--wl-muted)}
+.wl .wl-search input::-webkit-search-cancel-button {display:none}
+@container (max-width:850px) {
+  .wl .wl-find-tools button span,.wl .wl-tools .wl-sort span {display:none}
+  .wl .wl-find-tools {gap:0}
+  .wl .wl-tools .wl-sort {padding:0 4px}
+}
+@container (max-width:640px) {
+  .wl .wl-tools .wl-tabs {flex:1;justify-content:space-between}
+  .wl .wl-tools .wl-tabs button {padding-inline:1.4cqw}
+  .wl .wl-category-head {margin-bottom:12px}
+}
+@container (max-width:540px) {
+  .wl .wl-tools .wl-tabs .wl-icon {display:none}
+}
+@container (max-width:360px) {
+  .wl .wl-tools .wl-tabs button {padding-inline:.8cqw}
+}
