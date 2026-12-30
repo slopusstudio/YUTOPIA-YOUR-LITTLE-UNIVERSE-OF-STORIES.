@@ -119,6 +119,13 @@
 .wl .wl-nav {justify-self:center}
 .wl .wl-identity {display:flex;align-items:center;gap:7px;white-space:nowrap}
 .wl .wl-avatar {width:36px;height:36px;flex:none}
+.wl-avatar .wl-wink {opacity:0}
+.wl-avatar .wl-eye,.wl-avatar .wl-wink {transform-origin:31px 28px;transition:transform 95ms ease,opacity 65ms ease}
+.wl button:is(:hover,:focus-visible,:active) .wl-eye {opacity:0;transform:scaleY(.1)}
+.wl button:is(:hover,:focus-visible,:active) .wl-wink {opacity:1}
+@media (prefers-reduced-motion:reduce) {
+  .wl-avatar .wl-eye,.wl-avatar .wl-wink {transition:none}
+}
 .wl .wl-identity button {font-size:14px;font-weight:700;gap:6px;color:var(--wl-tone)}
 .wl .wl-identity span {max-width:7ch;overflow:hidden;text-overflow:ellipsis}
 .wl .wl-identity [data-do=new-profile] {width:29px;height:29px;background:var(--wl-soft);border:1px dashed currentColor;border-radius:50%}
@@ -171,3 +178,23 @@
 .wl .wl-welcome .wl-form {margin:24px auto 0;max-width:330px;text-align:left}
 .wl .wl-welcome .wl-form .wl-main {margin:0}
 .wl .wl-welcome .wl-status:not(:empty) {margin-top:16px}
+.wl .wl-hop {position:relative}
+.wl .wl-hop .wl-eye {opacity:0}
+.wl .wl-hop .wl-wink {opacity:1}
+.wl-hop .wl-avatar {transform-origin:50% 95%;animation:wl-hop .62s ease-in-out}
+.wl-burst {position:absolute;inset:28% 50% auto;pointer-events:none}
+.wl-burst i {position:absolute;color:#dc4461;font:22px/1 Georgia,serif;animation:wl-float .54s .11s both}
+.wl-burst i:nth-child(even) {color:#e39a32;font-size:28px}
+.wl-entering {animation:wl-depart .21s .51s both}
+.wl .wl-entering .wl-status {position:absolute;left:0;right:0}
+@keyframes wl-hop {
+  18% {transform:scale(1.1,.85)}
+  46% {transform:translateY(-24px) rotate(-12deg) scale(.96,1.06)}
+  77% {transform:scale(1.09,.91) rotate(5deg)}
+}
+@keyframes wl-float {
+  from {opacity:0;transform:scale(.2)}
+  30% {opacity:1}
+  to {opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.25) rotate(14deg)}
+}
+@keyframes wl-depart {to {opacity:.55;transform:scale(.97)}}

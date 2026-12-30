@@ -25,7 +25,7 @@
     shelf = state.picks;
     if (standalone && screens[state.design]) selected = state.design;
   }
-  async function start() {
+  async function start(entrance) {
     if (standalone) {
       let stored,backup;
       try {
@@ -49,7 +49,11 @@
         // The local shelf remains available if the API is temporarily unreachable.
       }
     }
+    if(entrance) await entrance;
     renderAll();
+    if(entrance) screens[selected].el.querySelector('.wl-board')?.animate?.(
+      [{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:310,easing:'ease-out'});
   }
   async function syncRemote(previous, next) {
     if (!online) return;
@@ -175,7 +179,8 @@
         <path d="M13 21C4 1 17 0 21 17Q24 16 27 17C30 0 44 1 35 21C48 35 32 42 24 41C14 42 0 34 13 21Z"/>
         <path d="M21 32q3 4 6 0" fill="none" stroke-linecap="round"/>
       </g>
-      <g fill="#63323e"><circle cx="17" cy="28" r="1.7"/><circle cx="31" cy="28" r="1.7"/></g>
+      <g fill="#63323e"><circle cx="17" cy="28" r="1.7"/><circle class="wl-eye" cx="31" cy="28" r="1.7"/></g>
+      <path class="wl-wink" d="M28.5 29Q31 25.8 33.5 28.4" fill="none" stroke="#63323e" stroke-width="1.9" stroke-linecap="round"/>
       <g fill="#ff9caa"><ellipse cx="14" cy="32" rx="3" ry="1.8"/><ellipse cx="34" cy="32" rx="3" ry="1.8"/></g>
       <path d="M34 16C23 7 26 23 34 19C44 25 45 10 34 16" fill="#dc4461" stroke="#8d2941"/><circle cx="34" cy="17.5" r="2.3" fill="#fff0c8"/>
     </svg>`;
@@ -453,8 +458,20 @@
         s.panel=null;
         if(s.el.querySelector('.wl-welcome')){
           busy=true;
+          let entrance;
+          if(action==='switch-profile'&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            button.classList.add('wl-hop');
+            const burst=document.createElement('span');
+            burst.className='wl-burst';
+            burst.setAttribute('aria-hidden','true');
+            burst.innerHTML=['♥','✦','♥','✦','♥'].map((shape,i)=>
+              `<i style="--dx:${(i-2)*33}px;--dy:${-84+Math.abs(i-2)*20}px">${shape}</i>`).join('');
+            button.append(burst);
+            s.el.querySelector('.wl-welcome-card').classList.add('wl-entering');
+            entrance=new Promise(resolve=>setTimeout(resolve,720));
+          }
           status.textContent='Opening your shelf…';
-          start().then(()=>screens[selected].el.querySelector('[data-do=profiles]')?.focus({preventScroll:true}))
+          start(entrance).then(()=>screens[selected].el.querySelector('[data-do=profiles]')?.focus({preventScroll:true}))
             .finally(()=>{busy=false;});
           return;
         }
