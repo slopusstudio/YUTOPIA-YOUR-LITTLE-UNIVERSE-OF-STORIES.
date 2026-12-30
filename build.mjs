@@ -1,4 +1,4 @@
-import {copyFile, mkdir} from 'node:fs/promises';
+import {copyFile, mkdir, readdir} from 'node:fs/promises';
 
 // Package only site resources. Never include files someone puts beside the project.
 const files = [
@@ -14,6 +14,9 @@ const files = [
 ];
 const source = path => new URL(path, import.meta.url);
 const output = path => source('dist/' + path);
-await mkdir(output('assets'), {recursive:true});
+await mkdir(output('assets/covers'), {recursive:true});
+for (const name of await readdir(source('assets/covers'))) {
+  if (/^[a-z0-9-]+\.jpg$/.test(name)) files.push('assets/covers/'+name);
+}
 await Promise.all(files.map(file=>copyFile(source(file),output(file))));
 console.log('YUTOPIA is ready in dist/');

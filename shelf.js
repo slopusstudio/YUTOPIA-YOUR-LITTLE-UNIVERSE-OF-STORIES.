@@ -170,13 +170,12 @@
     return choices[Math.floor(Math.random()*choices.length)];
   }
   function poster(x) {
-    if(x.kind==='Book'&&!x.coverId&&!x.cover){
-      const jacket=jackets(x.title,esc);
-      if(jacket) return jacket;
-    }
+    const jacket=x.kind==='Book' && jackets.get(x.title);
     if (x.cover && !x.cover.remote && fileReady) return `<span class="wl-art wl-custom wl-image" aria-hidden="true">${icon('picture')}<img data-cover="${x.key}" alt=""></span>`;
     const thumb=drive.valid(x.coverId)?x.coverId:x.driveId;
-    const image=drive.valid(thumb)?`<img class="wl-thumb" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=${thumb}&amp;sz=w640" alt="">`:'';
+    const useDrive=drive.valid(thumb) && (x.coverId || !jacket || x.title==='Binding 13 — Chloe Walsh');
+    const src=useDrive?`https://drive.google.com/thumbnail?id=${thumb}&amp;sz=w640`:jacket;
+    const image=src?`<img class="wl-thumb" loading="lazy" referrerpolicy="no-referrer" src="${src}" ${useDrive&&jacket?`data-fallback="${jacket}"`:''} alt="">`:'';
     const design = (x.key + formats.indexOf(x.kind)) % 3;
     return `<span class="wl-art wl-custom tone-${design}" aria-hidden="true">${icon('sparkle')}<b>${esc(x.title)}</b>${icon(x.kind)}${image}</span>`;
   }
@@ -739,7 +738,12 @@
   }
   function wire(s) {
     s.el.addEventListener('error',event=>{
-      if(event.target.classList?.contains('wl-thumb')) event.target.remove();
+      const img=event.target;
+      if(!img.classList?.contains('wl-thumb')) return;
+      if(img.dataset.fallback){
+        img.src=img.dataset.fallback;
+        delete img.dataset.fallback;
+      } else img.remove();
     },true);
     s.el.addEventListener('click',e=>{
       if (e.target.classList.contains('wl-shade')) s.el.querySelector('.wl-x').click();

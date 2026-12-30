@@ -14,6 +14,9 @@ api/*
 !shelf.css
 !assets/
 assets/*
+!assets/covers/
+assets/covers/*
+!assets/covers/*.jpg
 !assets/rooftops.webp
 !assets/bunny.svg
 !assets/night.webp
